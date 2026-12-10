@@ -14,10 +14,13 @@
         </div>
     </section>
 
-    {{-- Motto --}}
-    <section class="motto">
-        <div class="container">
-            <p>&ldquo;{{ config('school.motto') }}&rdquo;</p>
+    {{-- Welcome --}}
+    <section class="section">
+        <div class="container narrow">
+            <h2 class="section-title">Welcome</h2>
+            <p>{{ config('school.introduction')[0] }}</p>
+            <p>{{ Str::limit(config('school.introduction')[1], 260) }}</p>
+            <p class="section-more"><a href="{{ route('about') }}">Read our story &rarr;</a></p>
         </div>
     </section>
 

@@ -8,6 +8,11 @@
 
     <section class="section">
         <div class="container narrow">
+            <h2>Welcome</h2>
+            @foreach (config('school.introduction') as $paragraph)
+                <p>{{ $paragraph }}</p>
+            @endforeach
+
             <h2>About Us</h2>
             <p>{{ config('school.about.about_us') }}</p>
 
