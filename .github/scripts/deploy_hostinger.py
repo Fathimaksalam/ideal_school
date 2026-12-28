@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import os
+import socket
 import ssl
 import sys
+import traceback
 from ftplib import FTP_TLS, error_perm
 from pathlib import Path
 
@@ -52,11 +54,17 @@ def connect() -> ReusedFTP_TLS:
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     ftp = ReusedFTP_TLS(context=context, timeout=180)
+    ftp.af = socket.AF_INET
+    print("Connecting to Hostinger FTPS")
     ftp.connect(host, 21)
+    print("Starting TLS")
     ftp.auth()
+    print("Logging in")
     ftp.login(user, password)
+    print("Protecting the data channel")
     ftp.prot_p()
     ftp.set_pasv(True)
+    print("Connected. Login folder:", ftp.pwd())
     return ftp
 
 
@@ -68,19 +76,29 @@ def list_entries(ftp: ReusedFTP_TLS) -> list[tuple[str, str]]:
                 continue
             entries.append((name, facts.get("type", "file")))
         return entries
-    except Exception:
-        lines: list[str] = []
-        ftp.retrlines("LIST", lines.append)
-        for line in lines:
-            parts = line.split(maxsplit=8)
-            if len(parts) < 9:
-                continue
-            name = parts[8]
-            if name in {".", ".."}:
-                continue
-            kind = "dir" if line[:1].lower() == "d" else "file"
-            entries.append((name, kind))
-        return entries
+    except Exception as mlsd_error:
+        print("MLSD listing failed:", mlsd_error)
+        try:
+            lines: list[str] = []
+            ftp.retrlines("LIST", lines.append)
+            for line in lines:
+                parts = line.split(maxsplit=8)
+                if len(parts) < 9:
+                    continue
+                name = parts[8]
+                if name in {".", ".."}:
+                    continue
+                kind = "dir" if line[:1].lower() == "d" else "file"
+                entries.append((name, kind))
+            return entries
+        except Exception as list_error:
+            print("LIST listing failed:", list_error)
+            for raw_name in ftp.nlst():
+                name = raw_name.rstrip("/").split("/")[-1]
+                if name in {".", ".."}:
+                    continue
+                entries.append((name, "unknown"))
+            return entries
 
 
 def names_of(entries: list[tuple[str, str]]) -> set[str]:
@@ -211,4 +229,13 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit as exc:
+        if exc.code not in (0, None):
+            print(f"::error::{exc}")
+        raise
+    except Exception as exc:
+        print(f"::error::{type(exc).__name__}: {exc}")
+        traceback.print_exc()
+        sys.exit(1)
