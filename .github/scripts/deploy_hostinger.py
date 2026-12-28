@@ -114,39 +114,54 @@ def is_dir(ftp: ReusedFTP_TLS, name: str) -> bool:
         ftp.cwd(here)
 
 
+def folder_looks_like_site(names: set[str]) -> bool:
+    return bool({"index.php", "website", "admin", "lib"} & names)
+
+
 def choose_web_root(ftp: ReusedFTP_TLS) -> str:
     start = ftp.pwd()
     notice("Listing the FTP login folder.")
     root_names = list_names(ftp)
     notice(f"FTP login folder: {start}")
-    notice("FTP root entries: " + ", ".join(sorted(root_names)[:80]))
+    notice("FTP root entries: " + ", ".join(sorted(root_names)))
 
-    public_names: set[str] = set()
-    has_public_html = "public_html" in root_names and is_dir(ftp, "public_html")
-    if has_public_html:
+    if "public_html" in root_names and is_dir(ftp, "public_html"):
         ftp.cwd("public_html")
         public_names = list_names(ftp)
-        notice("public_html entries: " + ", ".join(sorted(public_names)[:80]))
+        notice("public_html entries: " + ", ".join(sorted(public_names)))
+        if folder_looks_like_site(public_names) or not public_names:
+            web_root = ftp.pwd()
+            notice("Deploying into public_html.")
+            return web_root
         ftp.cwd(start)
 
-    if has_public_html and ({"index.php", "website", "admin"} & public_names):
-        ftp.cwd("public_html")
-        web_root = ftp.pwd()
-        notice("Deploying into public_html.")
-        return web_root
+    if "domains" in root_names and is_dir(ftp, "domains"):
+        ftp.cwd("domains")
+        domain_names = sorted(list_names(ftp))
+        notice("domains entries: " + ", ".join(domain_names))
+        preferred = [name for name in domain_names if "idealems" in name.lower()]
+        candidates = preferred + [name for name in domain_names if name not in preferred]
+        for domain_name in candidates:
+            if not is_dir(ftp, domain_name):
+                continue
+            ftp.cwd(domain_name)
+            domain_entries = list_names(ftp)
+            notice(f"{domain_name} entries: " + ", ".join(sorted(domain_entries)))
+            if "public_html" in domain_entries and is_dir(ftp, "public_html"):
+                ftp.cwd("public_html")
+                public_names = list_names(ftp)
+                notice(f"{domain_name}/public_html entries: " + ", ".join(sorted(public_names)))
+                web_root = ftp.pwd()
+                notice(f"Deploying into domains/{domain_name}/public_html.")
+                return web_root
+            ftp.cwd("..")
+        ftp.cwd(start)
 
-    if "index.php" in root_names:
+    if folder_looks_like_site(root_names) and "domains" not in root_names:
         notice("Deploying into the FTP login folder.")
         return start
 
-    if has_public_html:
-        ftp.cwd("public_html")
-        web_root = ftp.pwd()
-        notice("Deploying into public_html.")
-        return web_root
-
-    notice("Deploying into the FTP login folder because public_html was not found.")
-    return start
+    raise SystemExit("Could not find the Hostinger public_html folder for idealems.in.")
 
 
 def should_skip(relative: Path) -> bool:
