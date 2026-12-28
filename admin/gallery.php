@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'upload') {
             $title     = trim((string) ($_POST['title'] ?? ''));
-            $category  = trim((string) ($_POST['category'] ?? 'Campus')) ?: 'Campus';
+            $category  = trim((string) ($_POST['category'] ?? ''));
             $sortOrder = (int) ($_POST['sort_order'] ?? 0);
 
             if (empty($_FILES['images']['name'][0])) {
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'update') {
             $id        = (int) ($_POST['id'] ?? 0);
             $title     = trim((string) ($_POST['title'] ?? ''));
-            $category  = trim((string) ($_POST['category'] ?? 'Campus')) ?: 'Campus';
+            $category  = trim((string) ($_POST['category'] ?? ''));
             $sortOrder = (int) ($_POST['sort_order'] ?? 0);
 
             $stmt = $pdo->prepare("SELECT * FROM gallery_photos WHERE id = ?");
@@ -218,8 +218,8 @@ require __DIR__ . '/includes/header.php';
             </div>
 
             <div class="field">
-                <label for="category">Category</label>
-                <input type="text" id="category" name="category" list="categoryList" value="<?= htmlspecialchars($editing['category'] ?? 'Campus', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Campus, Events, Sports" required>
+                <label for="category">Category (optional)</label>
+                <input type="text" id="category" name="category" list="categoryList" value="<?= htmlspecialchars($editing['category'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Campus, Events, Sports">
                 <datalist id="categoryList">
                     <option value="Campus">
                     <option value="Events">
@@ -271,7 +271,7 @@ require __DIR__ . '/includes/header.php';
                         <tr>
                             <td><img src="<?= htmlspecialchars($p['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="Gallery" class="thumb"></td>
                             <td><?= htmlspecialchars($p['title'] ?: '—', ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><span class="badge" style="background: var(--ivory); color: var(--navy); border: 1px solid var(--gold);"><?= htmlspecialchars($p['category'], ENT_QUOTES, 'UTF-8') ?></span></td>
+                            <td><?php if (trim((string) $p['category']) !== ''): ?><span class="badge" style="background: var(--ivory); color: var(--navy); border: 1px solid var(--gold);"><?= htmlspecialchars($p['category'], ENT_QUOTES, 'UTF-8') ?></span><?php else: ?>—<?php endif; ?></td>
                             <td><?= (int) $p['sort_order'] ?></td>
                             <td>
                                 <span class="badge <?= $p['is_active'] ? 'badge-active' : 'badge-inactive' ?>">

@@ -13,7 +13,7 @@
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="/media/logo/favicon-32.png">
     <link rel="apple-touch-icon" href="/media/logo/apple-touch-icon.png">
-    <link rel="stylesheet" href="/admin/assets/admin.css?v=20261228banner">
+    <link rel="stylesheet" href="/admin/assets/admin.css?v=20261229home">
 </head>
 <body>
 <div class="admin-layout">

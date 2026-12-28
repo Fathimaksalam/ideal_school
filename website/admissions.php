@@ -238,11 +238,11 @@ require __DIR__ . '/includes/header.php';
 
 <section class="section">
     <div class="container" style="max-width: 980px;">
-        <div class="reveal" style="margin-bottom: 2rem;">
+        <div class="reveal admission-intro" style="margin-bottom: 2rem;">
             <span class="section-kicker">New Admission</span>
             <h2>Admission Form</h2>
             <div class="title-accent"></div>
-            <p style="color: var(--text-muted); max-width: 820px;"><?= htmlspecialchars($admissions['intro'], ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="admission-copy"><?= htmlspecialchars($admissions['intro'], ENT_QUOTES, 'UTF-8') ?></p>
             <?php if (!empty($admissions['support'])): ?>
                 <div class="admission-support">
                     <h3><?= htmlspecialchars($admissions['support_heading'] ?? 'Educational Support and Fee Concessions', ENT_QUOTES, 'UTF-8') ?></h3>

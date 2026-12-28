@@ -16,7 +16,10 @@ if ($pdo) {
         foreach ($rows as $row) {
             if (!empty($row['image_path']) && is_file(dirname(__DIR__) . $row['image_path'])) {
                 $photos[] = $row;
-                $categories[$row['category']] = true;
+                $category = trim((string) ($row['category'] ?? ''));
+                if ($category !== '') {
+                    $categories[$category] = true;
+                }
             }
         }
     } catch (Throwable $e) {
@@ -62,12 +65,19 @@ require __DIR__ . '/includes/header.php';
 
             <div class="photo-gallery-grid" id="photoGalleryGrid">
                 <?php foreach ($photos as $idx => $photo): ?>
-                    <figure class="photo-tile reveal" data-category="<?= htmlspecialchars($photo['category'], ENT_QUOTES, 'UTF-8') ?>" data-index="<?= $idx ?>" tabindex="0" role="button">
-                        <img src="<?= htmlspecialchars($photo['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($photo['title'] ?: $photo['category'], ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
+                    <?php
+                    $photoCategory = trim((string) ($photo['category'] ?? ''));
+                    $photoTitle = trim((string) ($photo['title'] ?? ''));
+                    $photoAlt = $photoTitle !== '' ? $photoTitle : ($photoCategory !== '' ? $photoCategory : 'Gallery photo');
+                    ?>
+                    <figure class="photo-tile reveal" data-category="<?= htmlspecialchars($photoCategory, ENT_QUOTES, 'UTF-8') ?>" data-index="<?= $idx ?>" tabindex="0" role="button">
+                        <img src="<?= htmlspecialchars($photo['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="<?= htmlspecialchars($photoAlt, ENT_QUOTES, 'UTF-8') ?>" loading="lazy">
                         <figcaption class="photo-tile-caption">
-                            <span class="photo-tile-cat"><?= htmlspecialchars($photo['category'], ENT_QUOTES, 'UTF-8') ?></span>
-                            <?php if (!empty($photo['title'])): ?>
-                                <strong><?= htmlspecialchars($photo['title'], ENT_QUOTES, 'UTF-8') ?></strong>
+                            <?php if ($photoCategory !== ''): ?>
+                                <span class="photo-tile-cat"><?= htmlspecialchars($photoCategory, ENT_QUOTES, 'UTF-8') ?></span>
+                            <?php endif; ?>
+                            <?php if ($photoTitle !== ''): ?>
+                                <strong><?= htmlspecialchars($photoTitle, ENT_QUOTES, 'UTF-8') ?></strong>
                             <?php endif; ?>
                         </figcaption>
                     </figure>

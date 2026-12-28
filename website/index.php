@@ -12,6 +12,7 @@ require_once __DIR__ . '/../lib/inspiration.php';
 require_once __DIR__ . '/../lib/about.php';
 require_once __DIR__ . '/../lib/star_of_month.php';
 require_once __DIR__ . '/../lib/urls.php';
+require_once __DIR__ . '/../lib/facilities.php';
 
 // Load active hero banners, notices, leadership messages, events, achievements, and Star of the Month from MySQL (managed via Admin Panel)
 $banners       = [];
@@ -21,6 +22,7 @@ $events        = [];
 $achievements  = [];
 $stars         = [];
 $announcements = [];
+$facilityShowcase = [];
 if ($pdo) {
     try {
         try {
@@ -47,6 +49,7 @@ if ($pdo) {
         // Keep empty if tables are not yet ready
     }
     $stars = star_load_public($pdo);
+    $facilityShowcase = facility_showcase_items($pdo);
     try {
         $announceRows = $pdo->query("SELECT id, title, image_path, link_url FROM announcements WHERE is_active = 1 AND image_path IS NOT NULL AND image_path <> '' ORDER BY sort_order ASC, id ASC")->fetchAll();
         foreach ($announceRows as $row) {
@@ -708,8 +711,8 @@ $inspParagraphsJson = json_encode(
 </section>
 <?php endif; ?>
 
-<!-- Facilities & Features (Distinct Horizontal Numbered Feature Tiles on White) -->
-<section id="facilities" class="section">
+<!-- Facilities & Features photo showcase -->
+<section id="facilities" class="section facilities-section">
     <div class="container">
         <div class="section-header reveal">
             <span class="section-kicker">Campus Life</span>
@@ -717,17 +720,31 @@ $inspParagraphsJson = json_encode(
             <p>Modern learning spaces and co-curricular opportunities for holistic growth</p>
         </div>
 
-        <div class="facilities-grid">
-            <?php $i = 0; foreach ($school['facilities'] as $facility): $i++; ?>
-                <article class="facility-item reveal reveal-delay-<?= min($i, 4) ?>">
-                    <div class="facility-num">0<?= $i ?></div>
-                    <div>
-                        <h3><?= htmlspecialchars($facility['title'], ENT_QUOTES, 'UTF-8') ?></h3>
-                        <p><?= htmlspecialchars($facility['description'], ENT_QUOTES, 'UTF-8') ?></p>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </div>
+        <?php if (!empty($facilityShowcase)): ?>
+            <div class="facility-showcase">
+                <?php foreach ($facilityShowcase as $i => $facility): ?>
+                    <a class="facility-tile reveal reveal-delay-<?= min($i + 1, 4) ?>"
+                       href="<?= htmlspecialchars(facility_public_url($facility), ENT_QUOTES, 'UTF-8') ?>">
+                        <img src="<?= htmlspecialchars($facility['cover'], ENT_QUOTES, 'UTF-8') ?>"
+                             alt="<?= htmlspecialchars($facility['title'], ENT_QUOTES, 'UTF-8') ?>"
+                             loading="lazy">
+                        <span class="facility-tile-label"><?= htmlspecialchars($facility['title'], ENT_QUOTES, 'UTF-8') ?></span>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <div class="facilities-grid">
+                <?php $i = 0; foreach ($school['facilities'] as $facility): $i++; ?>
+                    <article class="facility-item reveal reveal-delay-<?= min($i, 4) ?>">
+                        <div class="facility-num">0<?= $i ?></div>
+                        <div>
+                            <h3><?= htmlspecialchars($facility['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                            <p><?= htmlspecialchars($facility['description'], ENT_QUOTES, 'UTF-8') ?></p>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
         <div class="section-cta reveal" style="margin-top: 1.75rem; text-align: center;">
             <a class="btn btn-primary" href="/website/facility">Explore All Facilities</a>
         </div>

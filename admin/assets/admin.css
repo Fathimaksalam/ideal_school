@@ -864,7 +864,8 @@ video.thumb {
 .pe-row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.55rem 0.75rem;
     padding: 0.55rem 0.25rem;
     border-bottom: 1px solid var(--border);
     background: #fff;
@@ -879,7 +880,10 @@ video.thumb {
 .pe-row-tools {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 0.4rem;
+    margin-left: auto;
 }
 
 .pe-form [hidden] { display: none; }

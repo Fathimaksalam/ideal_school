@@ -406,6 +406,29 @@ function page_admin_save(PDO $pdo, array $cfg): int
             $fields['banner_path'] = $bannerPath;
         }
 
+        if ($cfg['type'] === 'facility') {
+            require_once dirname(__DIR__, 2) . '/lib/facilities.php';
+            $showOnHome = empty($_POST['show_on_home']) ? 0 : 1;
+            if ($showOnHome && $fields['is_active']) {
+                $hasPhoto = facility_existing_media_path(is_string($bannerPath) ? $bannerPath : '') !== '';
+                if (!$hasPhoto) {
+                    foreach ($media as $row) {
+                        if (facility_existing_media_path($row['path'] ?? '') !== '') {
+                            $hasPhoto = true;
+                            break;
+                        }
+                    }
+                }
+                if (!$hasPhoto) {
+                    throw new PageAdminException('Add a banner or gallery photo before showing this facility on the homepage.');
+                }
+                if (facility_home_card_count($pdo, $id) >= FACILITY_HOME_LIMIT) {
+                    throw new PageAdminException('Up to 8 facilities can appear on the homepage. Turn one off first.');
+                }
+            }
+            $fields['show_on_home'] = $showOnHome;
+        }
+
         // Old plain text is loaded into the editor as paragraphs, so the sections now replace it.
         if ($blocks !== null && (!$oldBlocks || !$blocks)) {
             $fields['body_content'] = null;
@@ -548,9 +571,40 @@ function page_admin_handle_post(PDO $pdo, array $cfg): void
     }
 
     $msg = '';
-    if ($action === 'toggle') {
-        $pdo->prepare("UPDATE {$cfg['table']} SET is_active = 1 - is_active WHERE id = ?")->execute([$id]);
-        $msg = 'visibility';
+    if ($action === 'toggle_home' && $cfg['type'] === 'facility') {
+        require_once dirname(__DIR__, 2) . '/lib/facilities.php';
+        $item = page_admin_find($pdo, $cfg, $id);
+        if (!$item) {
+            header('Location: ' . $cfg['url'] . '?msg=missing');
+            exit;
+        }
+        if (empty($item['show_on_home'])) {
+            if (!facility_item_has_photo($pdo, $item)) {
+                header('Location: ' . $cfg['url'] . '?msg=homephoto');
+                exit;
+            }
+            if (!empty($item['is_active']) && facility_home_card_count($pdo, $id) >= FACILITY_HOME_LIMIT) {
+                header('Location: ' . $cfg['url'] . '?msg=homelimit');
+                exit;
+            }
+        }
+        $pdo->prepare('UPDATE facility_items SET show_on_home = 1 - show_on_home WHERE id = ?')->execute([$id]);
+        $msg = 'homepage';
+    } elseif ($action === 'toggle') {
+        if ($cfg['type'] === 'facility') {
+            require_once dirname(__DIR__, 2) . '/lib/facilities.php';
+            $item = page_admin_find($pdo, $cfg, $id);
+            if ($item && empty($item['is_active']) && !empty($item['show_on_home']) && facility_home_card_count($pdo, $id) >= FACILITY_HOME_LIMIT) {
+                $pdo->prepare('UPDATE facility_items SET is_active = 1, show_on_home = 0 WHERE id = ?')->execute([$id]);
+                $msg = 'homeoff';
+            } else {
+                $pdo->prepare("UPDATE {$cfg['table']} SET is_active = 1 - is_active WHERE id = ?")->execute([$id]);
+                $msg = 'visibility';
+            }
+        } else {
+            $pdo->prepare("UPDATE {$cfg['table']} SET is_active = 1 - is_active WHERE id = ?")->execute([$id]);
+            $msg = 'visibility';
+        }
     } elseif ($action === 'delete') {
         page_admin_delete($pdo, $cfg, $id);
         $msg = 'deleted';
@@ -607,15 +661,24 @@ function page_admin_render_list(PDO $pdo, array $cfg): void
     $messages = [
         'deleted'    => ['success', 'Deleted.'],
         'visibility' => ['success', 'Visibility updated.'],
+        'homepage'   => ['success', 'Homepage display updated.'],
+        'homelimit'  => ['error', 'Up to 8 facilities can appear on the homepage. Turn one off first.'],
+        'homephoto'  => ['error', 'Add a banner or gallery photo before showing this facility on the homepage.'],
+        'homeoff'    => ['success', 'The facility is visible again. Homepage display was turned off because 8 facilities are already selected.'],
         'missing'    => ['error', 'That page no longer exists.'],
         'expired'    => ['error', 'Your session expired, so nothing was changed. Please try again.'],
     ];
     $message = $messages[(string) ($_GET['msg'] ?? '')] ?? null;
+    $homeCount = 0;
+    if ($cfg['type'] === 'facility') {
+        require_once dirname(__DIR__, 2) . '/lib/facilities.php';
+        $homeCount = facility_home_card_count($pdo);
+    }
     ?>
     <div class="page-head">
         <div>
             <h1><?= page_admin_e($cfg['heading']) ?></h1>
-            <p class="page-lead">Drag a row, or use its arrows, to change the menu order. The order saves by itself.<?= !empty($cfg['has_banner']) ? ' Open a page to add its banner image.' : '' ?></p>
+            <p class="page-lead">Drag a row, or use its arrows, to change the menu order. The order saves by itself.<?= !empty($cfg['has_banner']) ? ' Open a page to add its banner image.' : '' ?><?php if ($cfg['type'] === 'facility'): ?> Homepage tiles use the banner, or the first gallery photo. <?= (int) $homeCount ?> of 8 are selected.<?php endif; ?></p>
         </div>
         <a href="<?= $cfg['url'] ?>?new=1" class="btn btn-primary">+ Add <?= page_admin_e($cfg['noun']) ?></a>
     </div>
@@ -642,10 +705,21 @@ function page_admin_render_list(PDO $pdo, array $cfg): void
                         <?php if (!$item['is_active']): ?>
                             <span class="badge badge-inactive">Hidden</span>
                         <?php endif; ?>
+                        <?php if ($cfg['type'] === 'facility' && !empty($item['show_on_home'])): ?>
+                            <span class="badge badge-active">Homepage</span>
+                        <?php endif; ?>
                         <div class="pe-row-tools">
                             <button type="button" class="pe-tool" data-move="up" aria-label="Move <?= $title ?> up">↑</button>
                             <button type="button" class="pe-tool" data-move="down" aria-label="Move <?= $title ?> down">↓</button>
                             <a href="<?= $cfg['url'] ?>?edit=<?= (int) $item['id'] ?>" class="btn btn-gold btn-sm">Edit</a>
+                            <?php if ($cfg['type'] === 'facility'): ?>
+                                <form method="post" action="<?= $cfg['url'] ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= page_admin_e(csrf_token()) ?>">
+                                    <input type="hidden" name="action" value="toggle_home">
+                                    <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
+                                    <button type="submit" class="btn btn-outline btn-sm"><?= !empty($item['show_on_home']) ? 'Hide from home' : 'Show on home' ?></button>
+                                </form>
+                            <?php endif; ?>
                             <form method="post" action="<?= $cfg['url'] ?>">
                                 <input type="hidden" name="csrf_token" value="<?= page_admin_e(csrf_token()) ?>">
                                 <input type="hidden" name="action" value="toggle">
@@ -766,6 +840,18 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
                 <input type="checkbox" name="is_active" value="1" <?= $isActive ? 'checked' : '' ?>>
                 Show on the website
             </label>
+            <?php if ($cfg['type'] === 'facility'): ?>
+                <?php
+                require_once dirname(__DIR__, 2) . '/lib/facilities.php';
+                $showOnHome = !empty($item['show_on_home']);
+                $homeFull = !$showOnHome && facility_home_card_count($pdo, (int) ($item['id'] ?? 0)) >= FACILITY_HOME_LIMIT;
+                ?>
+                <label class="pe-check" style="margin-top: 0.7rem;">
+                    <input type="checkbox" name="show_on_home" value="1" <?= $showOnHome ? 'checked' : '' ?> <?= $homeFull ? 'disabled' : '' ?>>
+                    Show on homepage as a tile
+                </label>
+                <p class="pe-hint"><?= $homeFull ? '8 facilities are already selected for the homepage. Turn one off to choose this one.' : 'Uses the banner, or the first gallery photo. Up to 8 facilities can appear on the homepage.' ?></p>
+            <?php endif; ?>
         </div>
 
         <?php if (!empty($cfg['has_banner'])): ?>

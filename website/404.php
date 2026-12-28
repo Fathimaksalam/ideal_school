@@ -15,6 +15,7 @@ $homeLabel = $isAdminPath ? 'Back to Dashboard' : 'Back to Home';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="only light">
     <title>Page Not Found | <?= htmlspecialchars($school['name'], ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="<?= htmlspecialchars($school['favicon'] ?? '/media/logo/favicon-32.png', ENT_QUOTES, 'UTF-8') ?>">
@@ -22,7 +23,7 @@ $homeLabel = $isAdminPath ? 'Back to Dashboard' : 'Back to Home';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/website/assets/css/style.css?v=20261228fraunces">
+    <link rel="stylesheet" href="/website/assets/css/style.css?v=20261228facilities">
 </head>
 <body class="lost-page">
     <main class="lost-screen">
