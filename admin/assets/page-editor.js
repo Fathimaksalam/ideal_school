@@ -425,6 +425,43 @@
         });
     }
 
+    const bannerInput = document.getElementById('pe-banner-input');
+    const bannerPreview = document.getElementById('pe-banner-preview');
+    const bannerLabel = document.getElementById('pe-banner-label');
+    const bannerRemove = document.getElementById('pe-banner-remove');
+    const bannerRemoveWrap = document.getElementById('pe-banner-remove-wrap');
+    if (bannerInput) {
+        bannerInput.addEventListener('change', function () {
+            const file = bannerInput.files[0];
+            if (!file) return;
+            if (!fits(file, data.imageRule)) {
+                bannerInput.value = '';
+                return;
+            }
+            if (bannerPreview) {
+                bannerPreview.src = URL.createObjectURL(file);
+                bannerPreview.hidden = false;
+            }
+            if (bannerLabel) bannerLabel.textContent = 'Change banner';
+            if (bannerRemove) bannerRemove.checked = false;
+            if (bannerRemoveWrap) bannerRemoveWrap.hidden = false;
+            markDirty();
+        });
+    }
+    if (bannerRemove) {
+        bannerRemove.addEventListener('change', function () {
+            if (!bannerPreview) return;
+            if (bannerRemove.checked) {
+                bannerPreview.hidden = true;
+                if (bannerInput) bannerInput.value = '';
+            } else if (data.banner) {
+                bannerPreview.src = data.banner;
+                bannerPreview.hidden = false;
+            }
+            markDirty();
+        });
+    }
+
     form.addEventListener('input', markDirty);
     window.addEventListener('beforeunload', function (event) {
         if (dirty) event.preventDefault();
@@ -463,6 +500,8 @@
         }
 
         const sending = Array.from(files).filter(([node]) => node.isConnected).map(([, file]) => file);
+        const bannerInput = document.getElementById('pe-banner-input');
+        if (bannerInput && bannerInput.files[0]) sending.push(bannerInput.files[0]);
         const total = sending.reduce((sum, file) => sum + file.size, 0);
         if (sending.length > data.maxFiles) {
             setStatus('You can add up to ' + data.maxFiles + ' new files per save. Remove some, save, then add the rest.', true);

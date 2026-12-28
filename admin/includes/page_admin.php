@@ -52,6 +52,9 @@ function page_admin_config(string $type): array
             'slug'        => 'facility_unique_slug',
             'public_url'  => 'facility_public_url',
             'icon'        => 'facility_icon_html',
+            'has_banner'  => true,
+            'banner_dir'  => '/media/facilities/banners/',
+            'banner_prefix' => 'facility_banner_',
             'media'       => [
                 'table' => 'facility_images', 'owner' => 'facility_item_id',
                 'label' => 'caption', 'path' => 'image_path',
@@ -69,6 +72,9 @@ function page_admin_config(string $type): array
             'slug'        => 'academic_unique_slug',
             'public_url'  => 'academic_public_url',
             'icon'        => 'academic_icon_html',
+            'has_banner'  => true,
+            'banner_dir'  => '/media/academics/banners/',
+            'banner_prefix' => 'academic_banner_',
             'media'       => [
                 'table' => 'academic_files', 'owner' => 'academic_item_id',
                 'label' => 'label', 'path' => 'file_path',
@@ -86,6 +92,9 @@ function page_admin_config(string $type): array
             'slug'        => 'about_unique_slug',
             'public_url'  => 'about_public_url',
             'icon'        => 'about_icon_html',
+            'has_banner'  => true,
+            'banner_dir'  => '/media/about/banners/',
+            'banner_prefix' => 'about_banner_',
             'media'       => [
                 'table' => 'about_files', 'owner' => 'about_item_id',
                 'label' => 'label', 'path' => 'file_path',
@@ -202,6 +211,42 @@ function page_admin_store_upload(string $field, string $key, array $rule, string
 
     $path = $dir . $prefix . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $rule['types'][$mime];
     if (!move_uploaded_file($files['tmp_name'][$key], dirname(__DIR__, 2) . $path)) {
+        throw new PageAdminException("“{$name}” could not be saved on the server.");
+    }
+
+    $newFiles[] = $path;
+    return $path;
+}
+
+/** Stores one upload from a plain file field; returns null when nothing was sent. */
+function page_admin_store_single_upload(string $field, array $rule, string $dir, string $prefix, array &$newFiles): ?string
+{
+    $file = $_FILES[$field] ?? null;
+    if (!is_array($file) || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;
+    }
+
+    $name  = basename((string) ($file['name'] ?? ''));
+    $error = (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE || (int) ($file['size'] ?? 0) > $rule['max_mb'] * 1024 * 1024) {
+        throw new PageAdminException("“{$name}” is too large. The limit is {$rule['max_mb']} MB.");
+    }
+    if ($error !== UPLOAD_ERR_OK) {
+        throw new PageAdminException("“{$name}” could not be uploaded. Please try again.");
+    }
+
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    if (!isset($rule['types'][$mime])) {
+        throw new PageAdminException("“{$name}” is not a supported file. Please use {$rule['formats']}.");
+    }
+
+    $fullDir = dirname(__DIR__, 2) . $dir;
+    if (!is_dir($fullDir)) {
+        mkdir($fullDir, 0755, true);
+    }
+
+    $path = $dir . $prefix . date('Ymd_His') . '_' . bin2hex(random_bytes(4)) . '.' . $rule['types'][$mime];
+    if (!move_uploaded_file($file['tmp_name'], dirname(__DIR__, 2) . $path)) {
         throw new PageAdminException("“{$name}” could not be saved on the server.");
     }
 
@@ -342,6 +387,25 @@ function page_admin_save(PDO $pdo, array $cfg): int
             : null;
         $media = page_admin_prepare_media(page_admin_posted_list('media'), $oldMedia, $cfg, $title, $newFiles);
 
+        $oldBanner = $existing['banner_path'] ?? null;
+        $bannerPath = $oldBanner;
+        if (!empty($cfg['has_banner'])) {
+            if (!empty($_POST['remove_banner'])) {
+                $bannerPath = null;
+            }
+            $uploadedBanner = page_admin_store_single_upload(
+                'banner_file',
+                PAGE_ADMIN_IMAGE_RULE,
+                $cfg['banner_dir'],
+                $cfg['banner_prefix'],
+                $newFiles
+            );
+            if ($uploadedBanner) {
+                $bannerPath = $uploadedBanner;
+            }
+            $fields['banner_path'] = $bannerPath;
+        }
+
         // Old plain text is loaded into the editor as paragraphs, so the sections now replace it.
         if ($blocks !== null && (!$oldBlocks || !$blocks)) {
             $fields['body_content'] = null;
@@ -402,6 +466,10 @@ function page_admin_save(PDO $pdo, array $cfg): int
     if ($blocks !== null) {
         $before = array_merge($before, array_column($oldBlocks, 'image_path'));
         $after  = array_merge($after, array_column($blocks, 'image'));
+    }
+    if (!empty($cfg['has_banner'])) {
+        $before[] = $oldBanner ?? null;
+        $after[] = $bannerPath ?? null;
     }
     array_map('content_block_delete_media', array_diff(array_filter($before), array_filter($after)));
 
@@ -547,7 +615,7 @@ function page_admin_render_list(PDO $pdo, array $cfg): void
     <div class="page-head">
         <div>
             <h1><?= page_admin_e($cfg['heading']) ?></h1>
-            <p class="page-lead">Drag a row, or use its arrows, to change the menu order. The order saves by itself.</p>
+            <p class="page-lead">Drag a row, or use its arrows, to change the menu order. The order saves by itself.<?= !empty($cfg['has_banner']) ? ' Open a page to add its banner image.' : '' ?></p>
         </div>
         <a href="<?= $cfg['url'] ?>?new=1" class="btn btn-primary">+ Add <?= page_admin_e($cfg['noun']) ?></a>
     </div>
@@ -647,6 +715,8 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
         'mediaRule' => ['accept' => $rule['accept'], 'maxMb' => $rule['max_mb']],
         'maxFiles'  => (int) ini_get('max_file_uploads') ?: 20,
         'maxPost'   => ini_parse_quantity_compat((string) ini_get('post_max_size')),
+        'hasBanner' => !empty($cfg['has_banner']),
+        'banner'    => $item['banner_path'] ?? '',
     ];
     ?>
     <a class="pe-back" href="<?= $cfg['url'] ?>">← All <?= page_admin_e($cfg['heading']) ?></a>
@@ -697,6 +767,27 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
                 Show on the website
             </label>
         </div>
+
+        <?php if (!empty($cfg['has_banner'])): ?>
+            <?php $bannerPath = trim((string) ($item['banner_path'] ?? '')); ?>
+            <div class="card">
+                <h2>Banner image</h2>
+                <p class="pe-hint">Shown at the top of this page. A wide photo works best. <?= page_admin_e(PAGE_ADMIN_IMAGE_RULE['formats']) ?>, up to <?= PAGE_ADMIN_IMAGE_RULE['max_mb'] ?> MB.</p>
+                <div class="pe-banner-box">
+                    <img id="pe-banner-preview" class="pe-banner-preview" src="<?= $bannerPath !== '' ? page_admin_e($bannerPath) : '' ?>" alt="" <?= $bannerPath === '' ? 'hidden' : '' ?>>
+                    <div class="pe-banner-actions">
+                        <label class="btn btn-outline pe-file-btn">
+                            <span id="pe-banner-label"><?= $bannerPath !== '' ? 'Change banner' : 'Choose banner' ?></span>
+                            <input type="file" id="pe-banner-input" name="banner_file" accept="<?= page_admin_e(PAGE_ADMIN_IMAGE_RULE['accept']) ?>">
+                        </label>
+                        <label class="pe-check" id="pe-banner-remove-wrap" <?= $bannerPath === '' ? 'hidden' : '' ?>>
+                            <input type="checkbox" id="pe-banner-remove" name="remove_banner" value="1">
+                            Remove current banner
+                        </label>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <?php if ($note !== ''): ?>
             <div class="card pe-note"><?= $note ?></div>

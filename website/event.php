@@ -37,10 +37,13 @@ if (!$event) {
 }
 
 $pageTitle = $event['title'];
+require_once __DIR__ . '/../lib/page_banners.php';
+$pageBanner = page_banner_path($pdo ?? null, 'events');
 require __DIR__ . '/includes/header.php';
 ?>
 
-<section class="page-banner">
+<section class="page-banner<?= $pageBanner !== '' ? ' has-photo' : '' ?>">
+    <?= page_banner_photo_html($pageBanner) ?>
     <div class="container">
         <span class="hero-eyebrow"><?= htmlspecialchars($event['event_date'], ENT_QUOTES, 'UTF-8') ?></span>
         <h1><?= htmlspecialchars($event['title'], ENT_QUOTES, 'UTF-8') ?></h1>

@@ -132,25 +132,6 @@ require __DIR__ . '/includes/header.php';
                 </a>
             </div>
         </div>
-
-        <div class="hero-stats reveal reveal-delay-1">
-            <div class="stat-item">
-                <strong>25+ Years</strong>
-                <span>Educational Legacy Since 2000</span>
-            </div>
-            <div class="stat-item">
-                <strong>Govt. Recognised</strong>
-                <span>English Medium Upper Primary School</span>
-            </div>
-            <div class="stat-item">
-                <strong>Holistic Growth</strong>
-                <span>Academics, Arts, Sports &amp; Values</span>
-            </div>
-            <div class="stat-item">
-                <strong>Global Citizens</strong>
-                <span>Care, Knowledge &amp; Excellence</span>
-            </div>
-        </div>
     </div>
 
     <a href="#about" class="hero-scroll-btn" aria-label="Scroll down">&#8964;</a>
@@ -336,6 +317,49 @@ $noticeRepeat = max(1, (int) ceil(6 / count($notices)));
                     <li><span class="check-icon">&#10003;</span> Focus on academic excellence, discipline &amp; creativity</li>
                     <li><span class="check-icon">&#10003;</span> Holistic student-centred learning &amp; leadership</li>
                 </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="home-stats-section" aria-label="School highlights">
+    <div class="container">
+        <div class="home-stats reveal">
+            <div class="home-stat">
+                <div class="home-stat-head">
+                    <span class="home-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.1"/><path d="m8.7 13.3-1.5 7.2 4.8-2.1 4.8 2.1-1.5-7.2"/><path d="M12 6.7v4.6M9.9 9h4.2"/></svg>
+                    </span>
+                    <strong>25+ Years</strong>
+                </div>
+                <span>Educational legacy since 2000</span>
+            </div>
+            <div class="home-stat">
+                <div class="home-stat-head">
+                    <span class="home-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 5.2 6.3v5.2c0 4.2 2.8 7.3 6.8 8.4 4-1.1 6.8-4.2 6.8-8.4V6.3L12 3.2z"/><path d="m9.1 12.1 2 2 3.9-4"/></svg>
+                    </span>
+                    <strong>Recognised</strong>
+                </div>
+                <span>Govt. English Medium Upper Primary School</span>
+            </div>
+            <div class="home-stat">
+                <div class="home-stat-head">
+                    <span class="home-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.1" r="3"/><path d="M5.6 19.1c.9-3.1 3.2-4.7 6.4-4.7s5.5 1.6 6.4 4.7"/><path d="M16.8 5.4c1.5.3 2.6 1.4 3 2.9"/><path d="M4.2 8.3c.4-1.5 1.5-2.6 3-2.9"/></svg>
+                    </span>
+                    <strong>Holistic Growth</strong>
+                </div>
+                <span>Academics, arts, sports and values</span>
+            </div>
+            <div class="home-stat">
+                <div class="home-stat-head">
+                    <span class="home-stat-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.1"/><path d="M3.9 12h16.2"/><path d="M12 3.9c2.2 2.3 3.4 5.1 3.4 8.1s-1.2 5.8-3.4 8.1c-2.2-2.3-3.4-5.1-3.4-8.1s1.2-5.8 3.4-8.1z"/><path d="M6.2 7.4c1.7.8 3.7 1.2 5.8 1.2s4.1-.4 5.8-1.2M6.2 16.6c1.7-.8 3.7-1.2 5.8-1.2s4.1.4 5.8 1.2"/></svg>
+                    </span>
+                    <strong>Global Citizens</strong>
+                </div>
+                <span>Care, knowledge and excellence</span>
             </div>
         </div>
     </div>

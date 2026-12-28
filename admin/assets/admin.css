@@ -1042,6 +1042,28 @@ select.pe-kind {
     text-decoration: underline;
 }
 
+.pe-banner-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.pe-banner-preview {
+    width: min(100%, 460px);
+    aspect-ratio: 16 / 5;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--ivory);
+}
+
+.pe-banner-actions {
+    display: grid;
+    gap: 0.7rem;
+    align-content: start;
+}
+
 .pe-savebar {
     position: sticky;
     bottom: 0;

@@ -118,15 +118,26 @@ $footerPhoneHref = preg_replace('/\s+/', '', (string) ($footerPhones[0] ?? $foot
 
     const navToggle = document.querySelector('.nav-toggle');
     const siteNav = document.querySelector('.site-nav');
+    let lockedScrollY = 0;
 
     function setMenuOpen(open) {
         if (!siteNav || !navToggle) return;
+        const isOpen = siteNav.classList.contains('open');
+        if (open === isOpen) return;
+
         siteNav.classList.toggle('open', open);
         navToggle.classList.toggle('is-open', open);
         navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-        document.body.classList.toggle('nav-open', open);
-        if (!open) {
+
+        if (open) {
+            lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+            document.body.style.top = '-' + lockedScrollY + 'px';
+            document.body.classList.add('nav-open');
+        } else {
+            document.body.classList.remove('nav-open');
+            document.body.style.top = '';
+            window.scrollTo(0, lockedScrollY);
             document.querySelectorAll('.nav-dropdown').forEach(drop => {
                 drop.classList.remove('open');
                 const btn = drop.querySelector('.nav-dropdown-toggle');
@@ -189,7 +200,7 @@ $footerPhoneHref = preg_replace('/\s+/', '', (string) ($footerPhones[0] ?? $foot
     const starCanvas = starSection ? starSection.querySelector('.star-poppers') : null;
     if (starSection && starCanvas && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const ctx = starCanvas.getContext('2d');
-        const colors = ['#ffb900', '#ffd24d', '#fff4cc', '#ffffff', '#ffe08a', '#f7c948'];
+        const colors = ['#ffc94a', '#ffd56e', '#fff6d8', '#ffffff', '#ffe08a', '#f0c45c'];
         let particles = [];
         let flashes = [];
         let running = false;
@@ -239,7 +250,7 @@ $footerPhoneHref = preg_replace('/\s+/', '', (string) ($footerPhones[0] ?? $foot
                 f.life -= 0.035;
                 ctx.save();
                 ctx.globalAlpha = Math.max(0, f.life) * 0.85;
-                ctx.strokeStyle = '#ffb900';
+                ctx.strokeStyle = '#ffc94a';
                 ctx.lineWidth = 3;
                 ctx.beginPath();
                 ctx.arc(f.x, f.y, 18 + (1 - f.life) * 46, 0, Math.PI * 2);
@@ -309,6 +320,27 @@ $footerPhoneHref = preg_replace('/\s+/', '', (string) ($footerPhones[0] ?? $foot
             if (!running) resizeCanvas();
         });
     }
+
+    document.querySelectorAll('.academic-sidebar').forEach(function (sidebar) {
+        const toggle = sidebar.querySelector('.academic-side-toggle');
+        const nav = sidebar.querySelector('.academic-side-nav');
+        if (!toggle || !nav) return;
+
+        function setOpen(open) {
+            sidebar.classList.toggle('is-open', open);
+            toggle.setAttribute('aria-expanded', String(open));
+        }
+
+        toggle.addEventListener('click', function () {
+            setOpen(!sidebar.classList.contains('is-open'));
+        });
+        document.addEventListener('click', function (event) {
+            if (!sidebar.contains(event.target)) setOpen(false);
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') setOpen(false);
+        });
+    });
 
     const els = document.querySelectorAll('.reveal, .reveal-left, .reveal-right, .reveal-scale');
     if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

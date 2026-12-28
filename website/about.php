@@ -49,7 +49,7 @@ if ($pdo) {
     if ($routePage !== '') {
         try {
             $stmt = $pdo->prepare("
-                SELECT id, title, slug, menu_group, item_type, body_content, document_path, link_url
+                SELECT id, title, slug, menu_group, item_type, body_content, banner_path, document_path, link_url
                 FROM about_items
                 WHERE slug = ? AND is_active = 1
                 LIMIT 1
@@ -132,9 +132,16 @@ require __DIR__ . '/includes/header.php';
 
 $firstMainSlug = ($pdo ? about_first_main_slug($pdo) : null) ?? about_first_main_slug_fallback();
 $aboutHubUrl = about_page_path_url($firstMainSlug, ABOUT_GROUP_MAIN);
+$bannerPath = trim((string) ($item['banner_path'] ?? ''));
+if ($bannerPath !== '' && !is_file(dirname(__DIR__) . $bannerPath)) {
+    $bannerPath = '';
+}
 ?>
 
-<section class="page-banner academic-banner">
+<section class="page-banner academic-banner<?= $bannerPath !== '' ? ' has-photo' : '' ?>">
+    <?php if ($bannerPath !== ''): ?>
+        <img class="page-banner-photo" src="<?= htmlspecialchars($bannerPath, ENT_QUOTES, 'UTF-8') ?>" alt="">
+    <?php endif; ?>
     <div class="container">
         <span class="hero-eyebrow"><?= htmlspecialchars($sidebarTitle, ENT_QUOTES, 'UTF-8') ?></span>
         <h1><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></h1>
@@ -160,7 +167,12 @@ $aboutHubUrl = about_page_path_url($firstMainSlug, ABOUT_GROUP_MAIN);
     <div class="container academic-layout">
         <aside class="academic-sidebar reveal-left">
             <h2 class="academic-sidebar-title"><?= htmlspecialchars($sidebarTitle, ENT_QUOTES, 'UTF-8') ?></h2>
-            <nav class="academic-side-nav" aria-label="<?= htmlspecialchars($sidebarTitle, ENT_QUOTES, 'UTF-8') ?> pages">
+            <button type="button" class="academic-side-toggle" aria-expanded="false" aria-controls="innerSideNav">
+                <span class="academic-side-icon"><?= about_icon_html($item['slug'] ?? '') ?></span>
+                <span class="academic-side-toggle-label"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="academic-side-caret" aria-hidden="true"></span>
+            </button>
+            <nav class="academic-side-nav" id="innerSideNav" aria-label="<?= htmlspecialchars($sidebarTitle, ENT_QUOTES, 'UTF-8') ?> pages">
                 <?php foreach ($menuItems as $menuItem): ?>
                     <?php
                     $isHub = ($menuItem['item_type'] ?? '') === 'hub' || ($menuItem['slug'] ?? '') === 'iems-family';

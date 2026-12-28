@@ -18,7 +18,7 @@ $slug = trim((string) ($_GET['slug'] ?? ''));
 if ($pdo) {
     try {
         $menuItems = $pdo->query("
-            SELECT id, title, slug, icon_path, item_type, body_content, document_path, link_url
+            SELECT id, title, slug, icon_path, item_type, body_content, document_path, link_url, banner_path
             FROM academic_items
             WHERE is_active = 1
             ORDER BY sort_order ASC, id ASC
@@ -82,11 +82,19 @@ if (empty($files) && !empty($item['document_path'])) {
     ];
 }
 
+$bannerPath = trim((string) ($item['banner_path'] ?? ''));
+if ($bannerPath !== '' && !is_file(dirname(__DIR__) . $bannerPath)) {
+    $bannerPath = '';
+}
+
 $pageTitle = $item['title'];
 require __DIR__ . '/includes/header.php';
 ?>
 
-<section class="page-banner academic-banner">
+<section class="page-banner academic-banner<?= $bannerPath !== '' ? ' has-photo' : '' ?>">
+    <?php if ($bannerPath !== ''): ?>
+        <img class="page-banner-photo" src="<?= htmlspecialchars($bannerPath, ENT_QUOTES, 'UTF-8') ?>" alt="">
+    <?php endif; ?>
     <div class="container">
         <span class="hero-eyebrow">Academics</span>
         <h1><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></h1>
@@ -104,7 +112,12 @@ require __DIR__ . '/includes/header.php';
     <div class="container academic-layout">
         <aside class="academic-sidebar reveal-left">
             <h2 class="academic-sidebar-title">Academics</h2>
-            <nav class="academic-side-nav" aria-label="Academic pages">
+            <button type="button" class="academic-side-toggle" aria-expanded="false" aria-controls="innerSideNav">
+                <span class="academic-side-icon"><?= academic_icon_html($item['slug'] ?? '') ?></span>
+                <span class="academic-side-toggle-label"><?= htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="academic-side-caret" aria-hidden="true"></span>
+            </button>
+            <nav class="academic-side-nav" id="innerSideNav" aria-label="Academic pages">
                 <?php foreach ($menuItems as $menuItem): ?>
                     <?php $isActive = $menuItem['slug'] === $item['slug']; ?>
                     <a class="academic-side-link<?= $isActive ? ' is-active' : '' ?>"

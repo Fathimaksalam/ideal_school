@@ -43,10 +43,13 @@ foreach ($events as $ev) {
 }
 
 $pageTitle = 'Events & Notices';
+require_once __DIR__ . '/../lib/page_banners.php';
+$pageBanner = page_banner_path($pdo ?? null, 'events');
 require __DIR__ . '/includes/header.php';
 ?>
 
-<section class="page-banner">
+<section class="page-banner<?= $pageBanner !== '' ? ' has-photo' : '' ?>">
+    <?= page_banner_photo_html($pageBanner) ?>
     <div class="container">
         <span class="hero-eyebrow">Campus Updates</span>
         <h1>School Events &amp; Activities</h1>

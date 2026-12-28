@@ -13,7 +13,7 @@
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="/media/logo/favicon-32.png">
     <link rel="apple-touch-icon" href="/media/logo/apple-touch-icon.png">
-    <link rel="stylesheet" href="/admin/assets/admin.css?v=20261228editor">
+    <link rel="stylesheet" href="/admin/assets/admin.css?v=20261228banner">
 </head>
 <body>
 <div class="admin-layout">
@@ -26,6 +26,7 @@
         <nav class="admin-nav">
             <a href="/admin" class="<?= ($adminPage ?? '') === 'dashboard' ? 'active' : '' ?>">Dashboard</a>
             <a href="/admin/banners" class="<?= ($adminPage ?? '') === 'banners' ? 'active' : '' ?>">Hero Banners</a>
+            <a href="/admin/page_banners" class="<?= ($adminPage ?? '') === 'page_banners' ? 'active' : '' ?>">Page Banners</a>
             <a href="/admin/notices" class="<?= ($adminPage ?? '') === 'notices' ? 'active' : '' ?>">Scrolling Notices</a>
             <a href="/admin/announcements" class="<?= ($adminPage ?? '') === 'announcements' ? 'active' : '' ?>">Announcements</a>
             <a href="/admin/leadership" class="<?= ($adminPage ?? '') === 'leadership' ? 'active' : '' ?>">Leadership Desk</a>

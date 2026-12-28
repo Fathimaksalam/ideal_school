@@ -84,6 +84,12 @@ SVG,
         'abacus' => <<<SVG
 <svg viewBox="0 0 48 48" {$stroke}><rect x="8" y="10" width="32" height="28" rx="2"/><path d="M8 19h32"/><path d="M16 10v28M24 10v28M32 10v28"/><circle cx="16" cy="14.5" r="2"/><circle cx="24" cy="14.5" r="2"/><circle cx="32" cy="14.5" r="2"/><circle cx="16" cy="25" r="2"/><circle cx="16" cy="33" r="2"/><circle cx="24" cy="29" r="2"/><circle cx="24" cy="34" r="2"/><circle cx="32" cy="24" r="2"/><circle cx="32" cy="29" r="2"/></svg>
 SVG,
+        'karate' => <<<SVG
+<svg viewBox="0 0 48 48" {$stroke}><circle cx="24" cy="11" r="4"/><path d="M24 15v8"/><path d="M16 20l8 3 8-3"/><path d="M18 38l6-15 6 15"/><path d="M14 28h8M26 26l8 4"/></svg>
+SVG,
+        'robotics' => <<<SVG
+<svg viewBox="0 0 48 48" {$stroke}><rect x="12" y="16" width="24" height="18" rx="3"/><circle cx="19" cy="24" r="2"/><circle cx="29" cy="24" r="2"/><path d="M20 30h8"/><path d="M24 16V10"/><circle cx="24" cy="8" r="2"/><path d="M12 22H8M40 22h-4M18 34v4M30 34v4"/></svg>
+SVG,
         'default' => <<<SVG
 <svg viewBox="0 0 48 48" {$stroke}><rect x="10" y="12" width="28" height="24" rx="2"/><path d="M16 20h16M16 26h16M16 32h10"/></svg>
 SVG,

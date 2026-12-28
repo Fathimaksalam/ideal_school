@@ -222,10 +222,13 @@ if ($success === '' && $error === '' && !empty($_SESSION['admission_ack']['downl
 }
 
 $pageTitle = 'Admission';
+require_once __DIR__ . '/../lib/page_banners.php';
+$pageBanner = page_banner_path($pdo ?? null, 'admissions');
 require __DIR__ . '/includes/header.php';
 ?>
 
-<section class="page-banner">
+<section class="page-banner<?= $pageBanner !== '' ? ' has-photo' : '' ?>">
+    <?= page_banner_photo_html($pageBanner) ?>
     <div class="container">
         <span class="hero-eyebrow">Academic</span>
         <h1><?= htmlspecialchars($admissions['heading'], ENT_QUOTES, 'UTF-8') ?></h1>

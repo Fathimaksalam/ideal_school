@@ -26,10 +26,13 @@ if ($pdo) {
 
 $categoryList = array_keys($categories);
 $pageTitle    = 'Photo Gallery';
+require_once __DIR__ . '/../lib/page_banners.php';
+$pageBanner = page_banner_path($pdo ?? null, 'gallery');
 require __DIR__ . '/includes/header.php';
 ?>
 
-<section class="page-banner">
+<section class="page-banner<?= $pageBanner !== '' ? ' has-photo' : '' ?>">
+    <?= page_banner_photo_html($pageBanner) ?>
     <div class="container">
         <span class="hero-eyebrow">Campus Moments</span>
         <h1>Photo Gallery</h1>

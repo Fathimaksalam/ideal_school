@@ -72,10 +72,13 @@ require_once __DIR__ . '/../lib/contact_info.php';
 $school = school_apply_contact($school, $pdo ?? null);
 $contact = $school['contact'];
 $pageTitle = 'Contact Us';
+require_once __DIR__ . '/../lib/page_banners.php';
+$pageBanner = page_banner_path($pdo ?? null, 'contact');
 require __DIR__ . '/includes/header.php';
 ?>
 
-<section class="page-banner">
+<section class="page-banner<?= $pageBanner !== '' ? ' has-photo' : '' ?>">
+    <?= page_banner_photo_html($pageBanner) ?>
     <div class="container">
         <span class="hero-eyebrow">Get in Touch</span>
         <h1>Contact Us</h1>
