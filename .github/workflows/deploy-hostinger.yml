@@ -13,66 +13,14 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: List Hostinger FTP folders
+      - name: Upload site files over FTPS
         env:
           FTP_SERVER: ${{ secrets.HOSTINGER_FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.HOSTINGER_FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq lftp
-          lftp -c "
-            set ftp:ssl-force true;
-            set ftp:ssl-protect-data true;
-            set ssl:verify-certificate no;
-            set net:timeout 30;
-            open -u ${FTP_USERNAME},${FTP_PASSWORD} ${FTP_SERVER};
-            echo '=== ROOT ===';
-            cls -la;
-            echo '=== public_html ===';
-            cls -la public_html || true;
-            echo '=== lib ===';
-            cls -la lib || true;
-            echo '=== public_html/lib ===';
-            cls -la public_html/lib || true;
-          " 2>&1 | tee ftp-listing.txt
-          echo "::notice::$(tr '\n' ' | ' < ftp-listing.txt)"
-
-      - name: Save FTP folder listing
-        uses: actions/upload-artifact@v4
-        with:
-          name: ftp-listing
-          path: ftp-listing.txt
-
-      - name: Upload site files over FTPS
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.HOSTINGER_FTP_SERVER }}
-          username: ${{ secrets.HOSTINGER_FTP_USERNAME }}
-          password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          timeout: 180000
-          security: loose
-          log-level: standard
-          # Hostinger FTP accounts usually open already inside public_html.
-          # If files land in public_html/public_html, keep this as /.
-          # If the FTP root is the account home folder, change this to /public_html/.
-          server-dir: ${{ vars.HOSTINGER_FTP_SERVER_DIR || '/' }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
-            **/config/db.php
-            **/router.php
-            **/serve.ps1
-            **/AGENTS.md
-            **/CLAUDE.md
-            **/README.md
-            **/.editorconfig
-            **/.gitattributes
-            **/.gitignore
+        run: python3 .github/scripts/deploy_hostinger.py
