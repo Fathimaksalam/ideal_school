@@ -39,10 +39,8 @@ jobs:
             cls -la lib || true;
             echo '=== public_html/lib ===';
             cls -la public_html/lib || true;
-          " | tee ftp-listing.txt
-          while IFS= read -r line; do
-            echo "::notice::${line}"
-          done < ftp-listing.txt
+          " 2>&1 | tee ftp-listing.txt
+          echo "::notice::$(tr '\n' ' | ' < ftp-listing.txt)"
 
       - name: Save FTP folder listing
         uses: actions/upload-artifact@v4
