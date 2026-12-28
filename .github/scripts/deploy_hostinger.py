@@ -8,7 +8,7 @@ import socket
 import ssl
 import sys
 import traceback
-from ftplib import FTP_TLS, error_perm
+from ftplib import FTP_TLS, error_perm, error_reply
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -64,62 +64,69 @@ def connect() -> ReusedFTP_TLS:
     print("Protecting the data channel")
     ftp.prot_p()
     ftp.set_pasv(True)
+    ftp.voidcmd("TYPE I")
     print("Connected. Login folder:", ftp.pwd())
     return ftp
 
 
-def list_entries(ftp: ReusedFTP_TLS) -> list[tuple[str, str]]:
-    entries: list[tuple[str, str]] = []
+def close_quietly(ftp: ReusedFTP_TLS | None) -> None:
+    if ftp is None:
+        return
     try:
-        for name, facts in ftp.mlsd():
-            if name in {".", ".."}:
-                continue
-            entries.append((name, facts.get("type", "file")))
-        return entries
-    except Exception as mlsd_error:
-        print("MLSD listing failed:", mlsd_error)
+        ftp.quit()
+    except Exception:
         try:
-            lines: list[str] = []
-            ftp.retrlines("LIST", lines.append)
-            for line in lines:
-                parts = line.split(maxsplit=8)
-                if len(parts) < 9:
-                    continue
-                name = parts[8]
-                if name in {".", ".."}:
-                    continue
-                kind = "dir" if line[:1].lower() == "d" else "file"
-                entries.append((name, kind))
-            return entries
-        except Exception as list_error:
-            print("LIST listing failed:", list_error)
-            for raw_name in ftp.nlst():
-                name = raw_name.rstrip("/").split("/")[-1]
-                if name in {".", ".."}:
-                    continue
-                entries.append((name, "unknown"))
-            return entries
+            ftp.close()
+        except Exception:
+            pass
 
 
-def names_of(entries: list[tuple[str, str]]) -> set[str]:
-    return {name for name, _kind in entries}
+def list_names(ftp: ReusedFTP_TLS) -> set[str]:
+    names: set[str] = set()
+    try:
+        raw_names = ftp.nlst()
+    except (error_reply, error_perm, OSError) as exc:
+        print("NLST listing failed:", exc)
+        lines: list[str] = []
+        ftp.retrlines("LIST", lines.append)
+        raw_names = []
+        for line in lines:
+            parts = line.split(maxsplit=8)
+            if len(parts) >= 9:
+                raw_names.append(parts[8])
+    for raw_name in raw_names:
+        name = raw_name.rstrip("/").split("/")[-1]
+        if name not in {".", "..", ""}:
+            names.add(name)
+    return names
+
+
+def is_dir(ftp: ReusedFTP_TLS, name: str) -> bool:
+    here = ftp.pwd()
+    try:
+        ftp.cwd(name)
+        return True
+    except error_perm:
+        return False
+    finally:
+        ftp.cwd(here)
 
 
 def choose_web_root(ftp: ReusedFTP_TLS) -> str:
     start = ftp.pwd()
-    root_entries = list_entries(ftp)
-    root_names = names_of(root_entries)
+    root_names = list_names(ftp)
     notice(f"FTP login folder: {start}")
     notice("FTP root entries: " + ", ".join(sorted(root_names)[:80]))
 
     public_names: set[str] = set()
-    if "public_html" in root_names:
+    has_public_html = "public_html" in root_names and is_dir(ftp, "public_html")
+    if has_public_html:
         ftp.cwd("public_html")
-        public_names = names_of(list_entries(ftp))
+        public_names = list_names(ftp)
         notice("public_html entries: " + ", ".join(sorted(public_names)[:80]))
         ftp.cwd(start)
 
-    if "public_html" in root_names and ({"index.php", "website", "admin"} & public_names):
+    if has_public_html and ({"index.php", "website", "admin"} & public_names):
         ftp.cwd("public_html")
         web_root = ftp.pwd()
         notice("Deploying into public_html.")
@@ -129,7 +136,7 @@ def choose_web_root(ftp: ReusedFTP_TLS) -> str:
         notice("Deploying into the FTP login folder.")
         return start
 
-    if "public_html" in root_names:
+    if has_public_html:
         ftp.cwd("public_html")
         web_root = ftp.pwd()
         notice("Deploying into public_html.")
@@ -162,14 +169,6 @@ def ensure_remote_dir(ftp: ReusedFTP_TLS, web_root: str, relative_dir: str) -> N
             ftp.cwd(part)
 
 
-def remote_size(ftp: ReusedFTP_TLS, name: str) -> int | None:
-    try:
-        size = ftp.size(name)
-    except Exception:
-        return None
-    return size
-
-
 def upload_tree(ftp: ReusedFTP_TLS, web_root: str) -> tuple[int, int]:
     uploaded = 0
     skipped = 0
@@ -189,10 +188,6 @@ def upload_tree(ftp: ReusedFTP_TLS, web_root: str) -> tuple[int, int]:
                 skipped += 1
                 continue
             local_file = current / filename
-            local_size = local_file.stat().st_size
-            if remote_size(ftp, filename) == local_size:
-                skipped += 1
-                continue
             with local_file.open("rb") as handle:
                 ftp.storbinary(f"STOR {filename}", handle)
             uploaded += 1
@@ -202,29 +197,37 @@ def upload_tree(ftp: ReusedFTP_TLS, web_root: str) -> tuple[int, int]:
 
 def verify(ftp: ReusedFTP_TLS, web_root: str) -> None:
     ftp.cwd(web_root)
-    names = names_of(list_entries(ftp))
+    names = list_names(ftp)
     missing = [name for name in ("index.php", "lib", "admin", "website", "config") if name not in names]
     if missing:
         raise SystemExit("Deploy finished, but these required paths are missing: " + ", ".join(missing))
+    if not is_dir(ftp, "lib"):
+        raise SystemExit("Deploy finished, but lib is not a folder on the server.")
     ftp.cwd("config")
-    config_names = names_of(list_entries(ftp))
+    config_names = list_names(ftp)
     if "db.php" not in config_names:
         raise SystemExit("Live config/db.php is missing after deploy.")
     notice("Verified index.php, lib, admin, website, and live config/db.php.")
 
 
-def main() -> int:
+def deploy_once() -> None:
     ftp = connect()
     try:
         web_root = choose_web_root(ftp)
         uploaded, skipped = upload_tree(ftp, web_root)
-        notice(f"Uploaded {uploaded} files and skipped {skipped} unchanged or excluded files.")
+        notice(f"Uploaded {uploaded} files and skipped {skipped} excluded files.")
         verify(ftp, web_root)
     finally:
-        try:
-            ftp.quit()
-        except Exception:
-            ftp.close()
+        close_quietly(ftp)
+
+
+def main() -> int:
+    try:
+        deploy_once()
+    except (error_reply, OSError) as first_error:
+        print("First FTPS attempt failed:", first_error)
+        print("Retrying with a fresh FTPS connection")
+        deploy_once()
     return 0
 
 
