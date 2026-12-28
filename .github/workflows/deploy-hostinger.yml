@@ -25,6 +25,9 @@ jobs:
           password: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
           protocol: ftps
           port: 21
+          timeout: 180000
+          security: loose
+          log-level: standard
           # Hostinger FTP accounts usually open already inside public_html.
           # If files land in public_html/public_html, keep this as /.
           # If the FTP root is the account home folder, change this to /public_html/.
