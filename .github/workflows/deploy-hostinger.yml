@@ -17,6 +17,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: List Hostinger FTP folders
+        env:
+          FTP_SERVER: ${{ secrets.HOSTINGER_FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.HOSTINGER_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.HOSTINGER_FTP_PASSWORD }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lftp
+          lftp -c "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate no;
+            set net:timeout 30;
+            open -u ${FTP_USERNAME},${FTP_PASSWORD} ${FTP_SERVER};
+            echo '=== ROOT ===';
+            cls -la;
+            echo '=== public_html ===';
+            cls -la public_html || true;
+            echo '=== lib ===';
+            cls -la lib || true;
+            echo '=== public_html/lib ===';
+            cls -la public_html/lib || true;
+          " | tee ftp-listing.txt
+
+      - name: Save FTP folder listing
+        uses: actions/upload-artifact@v4
+        with:
+          name: ftp-listing
+          path: ftp-listing.txt
+
       - name: Upload site files over FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
