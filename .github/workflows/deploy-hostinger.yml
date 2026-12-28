@@ -40,6 +40,9 @@ jobs:
             echo '=== public_html/lib ===';
             cls -la public_html/lib || true;
           " | tee ftp-listing.txt
+          while IFS= read -r line; do
+            echo "::notice::${line}"
+          done < ftp-listing.txt
 
       - name: Save FTP folder listing
         uses: actions/upload-artifact@v4
