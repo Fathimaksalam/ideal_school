@@ -8,7 +8,7 @@ import socket
 import ssl
 import sys
 import traceback
-from ftplib import FTP_TLS, error_perm, error_reply
+from ftplib import FTP, FTP_TLS, error_perm, error_reply
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,7 +30,8 @@ class ReusedFTP_TLS(FTP_TLS):
     """Hostinger FTPS needs the TLS session reused on data connections."""
 
     def ntransfercmd(self, cmd, rest=None):
-        conn, size = super().ntransfercmd(cmd, rest)
+        # Wrap the data socket once, and reuse the control-channel TLS session.
+        conn, size = FTP.ntransfercmd(self, cmd, rest)
         if self._prot_p:
             conn = self.context.wrap_socket(
                 conn,
@@ -66,6 +67,7 @@ def connect() -> ReusedFTP_TLS:
     ftp.set_pasv(True)
     ftp.voidcmd("TYPE I")
     print("Connected. Login folder:", ftp.pwd())
+    notice("Connected to Hostinger FTPS.")
     return ftp
 
 
@@ -114,6 +116,7 @@ def is_dir(ftp: ReusedFTP_TLS, name: str) -> bool:
 
 def choose_web_root(ftp: ReusedFTP_TLS) -> str:
     start = ftp.pwd()
+    notice("Listing the FTP login folder.")
     root_names = list_names(ftp)
     notice(f"FTP login folder: {start}")
     notice("FTP root entries: " + ", ".join(sorted(root_names)[:80]))
