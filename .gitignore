@@ -1,5 +1,6 @@
 *.log
 .DS_Store
+/config/db.php
 .env
 .env.backup
 .env.production

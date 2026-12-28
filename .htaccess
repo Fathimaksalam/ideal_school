@@ -1,0 +1,44 @@
+RewriteEngine On
+
+# Keep internal PHP, SQL, and config files off the public web.
+RewriteRule ^(config|database|lib)(/|$) - [F,L]
+
+# Serve real files and folders, except PHP pages which use clean URLs.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteCond %{REQUEST_URI} !\.php$ [NC]
+RewriteRule ^ - [L]
+
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteCond %{REQUEST_URI} !^/(admin|website)/?$ [NC]
+RewriteRule ^ - [L]
+
+# Send old .php URLs to the clean address. THE_REQUEST is the browser's original
+# request, so internal rewrites to .php files do not redirect again.
+RewriteCond %{THE_REQUEST} "^(GET|HEAD) /[^? ]*\.php[/? ]" [NC]
+RewriteRule ^index\.php$ / [R=301,L,QSA]
+
+RewriteCond %{THE_REQUEST} "^(GET|HEAD) /[^? ]*\.php[/? ]" [NC]
+RewriteRule ^admin/index\.php$ /admin [R=301,L,QSA]
+
+RewriteCond %{THE_REQUEST} "^(GET|HEAD) /[^? ]*\.php[/? ]" [NC]
+RewriteRule ^(.+)\.php/(.*)$ /$1/$2 [R=301,L,QSA]
+
+RewriteCond %{THE_REQUEST} "^(GET|HEAD) /[^? ]*\.php[/? ]" [NC]
+RewriteRule ^(.+)\.php$ /$1 [R=301,L,QSA]
+
+RewriteRule ^admin/?$ admin/index.php [L,QSA]
+RewriteRule ^admin/index/?$ /admin [R=301,L,QSA]
+RewriteRule ^website/?$ / [R=301,L,QSA]
+RewriteRule ^website/index/?$ / [R=301,L,QSA]
+
+RewriteRule ^website/about/?$ website/about.php [L,QSA]
+RewriteRule ^website/about/(.*)$ website/about.php/$1 [L,QSA]
+
+RewriteRule ^admin/([A-Za-z0-9_-]+)/?$ admin/$1.php [L,QSA]
+RewriteRule ^website/([A-Za-z0-9_-]+)/?$ website/$1.php [L,QSA]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ website/404.php [L]
+
+ErrorDocument 404 /website/404

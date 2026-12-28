@@ -1,0 +1,16 @@
+RewriteEngine On
+
+# Send old .php URLs to the clean address (original browser requests only).
+RewriteCond %{THE_REQUEST} "^(GET|HEAD) /[^? ]*\.php[/? ]" [NC]
+RewriteRule ^index\.php$ / [R=301,L,QSA]
+
+RewriteCond %{THE_REQUEST} "^(GET|HEAD) /[^? ]*\.php[/? ]" [NC]
+RewriteRule ^(.+)\.php(/.*)?$ /website/$1$2 [R=301,L,QSA]
+
+# About pages keep path-style URLs without .php
+RewriteRule ^about/?$ about.php [L,QSA]
+RewriteRule ^about/(.*)$ about.php/$1 [L,QSA]
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([A-Za-z0-9_-]+)/?$ $1.php [L,QSA]
