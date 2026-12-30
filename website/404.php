@@ -23,7 +23,7 @@ $homeLabel = $isAdminPath ? 'Back to Dashboard' : 'Back to Home';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/website/assets/css/style.css?v=20261230stafflift">
+    <link rel="stylesheet" href="/website/assets/css/style.css?v=20261230nohyphen">
 </head>
 <body class="lost-page">
     <main class="lost-screen">
