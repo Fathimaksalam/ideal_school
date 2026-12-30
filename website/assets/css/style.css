@@ -1484,7 +1484,7 @@ body.nav-open {
 }
 
 .inspiration-copy h3 {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.75rem;
     color: var(--primary-dark);
     font-size: clamp(1.35rem, 2.2vw, 1.75rem);
 }
@@ -1601,7 +1601,7 @@ body.nav-open {
 }
 
 .inspiration-full-copy h3 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 0.85rem;
     color: var(--primary-dark);
     font-size: 1.45rem;
 }
@@ -3408,25 +3408,33 @@ body.nav-open {
 
 .staff-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.95rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
 }
 
 .staff-card {
-    display: grid;
-    grid-template-columns: 108px 1fr;
-    gap: 0.9rem;
-    align-items: stretch;
-    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0.5rem 0.5rem 0;
     border: 1px solid var(--border);
     border-radius: 14px;
     background: #fff;
     box-shadow: 0 8px 22px rgba(0, 38, 74, 0.05);
+    animation: staff-card-in 0.55s ease both;
+    animation-delay: var(--staff-delay, 0s);
+    transition: transform 0.28s ease, box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.staff-card:hover,
+.staff-card:focus-within {
+    transform: translateY(-6px);
+    border-color: rgba(255, 201, 74, 0.7);
+    box-shadow: 0 16px 28px rgba(0, 38, 74, 0.12);
 }
 
 .staff-card-photo {
-    width: 108px;
-    min-height: 136px;
+    aspect-ratio: 3 / 4;
     border-radius: 10px;
     overflow: hidden;
     background: linear-gradient(160deg, #00264a 0%, #0a3a66 100%);
@@ -3435,59 +3443,47 @@ body.nav-open {
     align-items: center;
     justify-content: center;
     font-family: var(--font-heading);
-    font-size: 1.45rem;
+    font-size: 1.7rem;
     font-weight: 700;
-    border: 1px solid rgba(255, 201, 74, 0.45);
 }
 
 .staff-card-photo img {
     width: 100%;
     height: 100%;
-    min-height: 136px;
     object-fit: cover;
     object-position: center top;
     display: block;
+    transition: transform 0.45s ease;
+}
+
+.staff-card:hover .staff-card-photo img,
+.staff-card:focus-within .staff-card-photo img {
+    transform: scale(1.06);
+}
+
+.staff-card-body {
+    padding: 0.75rem 0.3rem 0.9rem;
+    text-align: center;
 }
 
 .staff-card-body h4 {
-    margin: 0 0 0.55rem;
+    margin: 0;
     color: var(--primary-dark);
-    font-size: 1.02rem;
+    font-size: 0.98rem;
     line-height: 1.3;
 }
 
-.staff-card-body h4:has(+ .staff-card-role) {
-    margin-bottom: 0.2rem;
-}
-
-.staff-card-role {
-    margin: 0 0 0.55rem;
-    color: var(--gold-dark, #d49a00);
-    font-weight: 700;
-    font-size: 0.88rem;
-}
-
-.staff-card-qual,
+.staff-card-detail,
 .staff-card-phone {
-    margin: 0 0 0.28rem;
-    color: var(--text);
-    font-size: 0.86rem;
-    line-height: 1.4;
-}
-
-.staff-card-qual span,
-.staff-card-phone span {
-    display: block;
+    margin: 0.28rem 0 0;
     color: var(--text-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    font-size: 0.82rem;
+    line-height: 1.35;
 }
 
 .staff-card-phone a {
     color: var(--primary);
-    font-weight: 700;
+    font-weight: 600;
     text-decoration: none;
 }
 
@@ -3495,7 +3491,41 @@ body.nav-open {
     color: var(--gold-dark, #d49a00);
 }
 
+@keyframes staff-card-in {
+    from {
+        opacity: 0;
+        translate: 0 18px;
+    }
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .staff-card {
+        animation: none;
+        transition: none;
+        translate: none;
+    }
+
+    .staff-card:hover,
+    .staff-card:focus-within,
+    .staff-card:hover .staff-card-photo img,
+    .staff-card:focus-within .staff-card-photo img {
+        transform: none;
+    }
+
+    .staff-card-photo img {
+        transition: none;
+    }
+}
+
 /* Responsive */
+@media (max-width: 1180px) {
+    .staff-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 @media (max-width: 960px) {
     .grid-4, .achievers-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .home-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
@@ -3584,7 +3614,7 @@ body.nav-open {
     .facility-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .inner-lb-stage { padding: 0.4rem 3.2rem 0.5rem; }
     .inner-lb-stage img { max-height: min(100%, calc(100dvh - 170px)); }
-    .staff-grid { grid-template-columns: 1fr; }
+    .staff-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
     .star-stage.is-featured { width: min(100%, 320px); }
 }
 

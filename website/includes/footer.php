@@ -354,7 +354,7 @@ $footerPhoneHref = preg_replace('/\s+/', '', (string) ($footerPhones[0] ?? $foot
                 io.unobserve(entry.target);
             }
         });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    }, { threshold: 0, rootMargin: '0px 0px -40px 0px' });
     els.forEach(el => io.observe(el));
 })();
 </script>

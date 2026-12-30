@@ -68,6 +68,15 @@ if (!isset($types[$filterType])) {
 $perPage = 10;
 $page = max(1, (int) ($_GET['page'] ?? $_POST['page'] ?? 1));
 
+function staff_admin_safe_return(string $url): string
+{
+    $url = trim($url);
+    if (preg_match('#^/admin/about\?edit=\d+$#', $url)) {
+        return $url;
+    }
+    return '';
+}
+
 function staff_admin_list_url(string $type, int $page, ?int $editId = null, bool $saved = false): string
 {
     $query = [
@@ -107,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Please enter the staff name.';
             } elseif (mb_strlen($fullName) > 150) {
                 $error = 'Staff name must be 150 characters or fewer.';
-            } elseif ($designation === '') {
+            } elseif ($staffType === 'non-teaching' && $designation === '') {
                 $error = 'Please enter the designation.';
             } elseif (mb_strlen($designation) > 150) {
                 $error = 'Designation must be 150 characters or fewer.';
@@ -139,9 +148,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                         $photoPath = $uploaded;
                     }
+                } elseif ($error === '' && $action === 'update' && (string) ($_POST['remove_photo'] ?? '') === '1' && $existing && !empty($existing['photo_path'])) {
+                    delete_staff_photo($existing['photo_path']);
+                    $photoPath = null;
                 }
 
                 if ($error === '') {
+                    if ($staffType === 'teaching') {
+                        if ($designation === '') {
+                            $designation = $sectionName !== '' ? $sectionName : 'Teacher';
+                        }
+                    } else {
+                        $qualification = '';
+                    }
                     if ($action === 'add') {
                         $stmt = $pdo->prepare("
                             INSERT INTO staff_members
@@ -170,11 +189,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 delete_staff_photo($row['photo_path']);
                 $pdo->prepare('UPDATE staff_members SET photo_path = NULL WHERE id = ?')->execute([$id]);
                 $stayOnList = !empty($_POST['stay']);
-                $redirect = staff_admin_list_url((string) $row['staff_type'], $page, $stayOnList ? null : $id, true);
+                $returnUrl = staff_admin_safe_return((string) ($_POST['return'] ?? ''));
+                $redirect = $returnUrl !== ''
+                    ? $returnUrl . '&staff_edit=' . $id . '&staff_photo_removed=1'
+                    : staff_admin_list_url((string) $row['staff_type'], $page, $stayOnList ? null : $id, true);
                 header('Location: ' . $redirect);
                 exit;
             }
             $error = 'No photo to remove.';
+            $returnUrl = staff_admin_safe_return((string) ($_POST['return'] ?? ''));
+            if ($returnUrl !== '' && $id > 0) {
+                header('Location: ' . $returnUrl . '&staff_edit=' . $id);
+                exit;
+            }
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare('SELECT staff_type FROM staff_members WHERE id = ?');
@@ -197,6 +224,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $success = 'Staff member deleted.';
             }
         }
+    }
+
+    $returnUrl = staff_admin_safe_return((string) ($_POST['return'] ?? ''));
+    if ($success !== '' && $error === '' && $returnUrl !== '') {
+        $join = str_contains($returnUrl, '?') ? '&' : '?';
+        header('Location: ' . $returnUrl . $join . 'staff_saved=1');
+        exit;
     }
 }
 
@@ -276,7 +310,10 @@ require __DIR__ . '/includes/header.php';
 <div id="staff-form" class="card" <?= $editing ? 'style="border: 2px solid var(--gold);"' : '' ?>>
     <h2><?= $editing ? 'Editing Staff #' . (int) $editing['id'] : 'Add Staff Member' ?></h2>
     <p style="color: var(--muted); font-size: 0.88rem; margin-top: -0.5rem; margin-bottom: 1rem;">
-        Add photo, designation, qualification, and phone number. Photos can be viewed or removed at any time.
+        <?= $filterType === 'teaching'
+            ? 'Teaching staff need a name, qualification, and phone number.'
+            : 'Non-teaching staff need a name, designation, and phone number.' ?>
+        Photos can be viewed or removed at any time.
     </p>
 
     <?php if ($editing && staff_photo_file($editing['photo_path'] ?? null)): ?>
@@ -288,13 +325,9 @@ require __DIR__ . '/includes/header.php';
                      class="thumb"
                      style="width: 120px; height: 150px; object-fit: cover;">
                 <a class="btn btn-outline btn-sm" href="<?= htmlspecialchars($editing['photo_path'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">View</a>
-                <form method="post" action="<?= htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8') ?>" onsubmit="return confirm('Remove this photo? You can upload a new one after.');" style="margin:0;">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
-                    <input type="hidden" name="action" value="remove_photo">
-                    <input type="hidden" name="id" value="<?= (int) $editing['id'] ?>">
-                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
-                </form>
+                <button type="button" class="btn btn-danger btn-sm" id="staff-remove-photo">Remove</button>
             </div>
+            <p id="staff-photo-removed-note" hidden style="margin: 0.45rem 0 0; color: var(--muted); font-size: 0.82rem;">Photo will be removed when you save.</p>
             <p style="margin: 0.45rem 0 0; color: var(--muted); font-size: 0.82rem;">Remove the current photo, or choose a new file below to replace it.</p>
         </div>
     <?php endif; ?>
@@ -311,6 +344,7 @@ require __DIR__ . '/includes/header.php';
     <form method="post" action="<?= htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8') ?>" enctype="multipart/form-data">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="action" value="<?= $editing ? 'update' : 'add' ?>">
+        <input type="hidden" name="remove_photo" id="staff-remove-photo-flag" value="0">
         <input type="hidden" name="type" value="<?= htmlspecialchars($filterType, ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="page" value="<?= (int) $page ?>">
         <?php if ($editing): ?>
@@ -318,28 +352,23 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
 
         <div class="form-grid">
+            <input type="hidden" name="staff_type" value="<?= htmlspecialchars($filterType, ENT_QUOTES, 'UTF-8') ?>">
             <div class="field">
-                <label for="staff_type">Staff Type</label>
-                <select id="staff_type" name="staff_type">
-                    <?php foreach ($types as $value => $label): ?>
-                        <option value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8') ?>" <?= (($editing['staff_type'] ?? $filterType) === $value) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </div>
-            <div class="field">
-                <label for="full_name">Full Name</label>
+                <label for="full_name">Name</label>
                 <input type="text" id="full_name" name="full_name" required value="<?= htmlspecialchars($editing['full_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
             </div>
-            <div class="field">
-                <label for="designation">Designation</label>
-                <input type="text" id="designation" name="designation" required value="<?= htmlspecialchars($editing['designation'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. LP Teacher">
-            </div>
+            <?php if ($filterType === 'teaching'): ?>
             <div class="field">
                 <label for="qualification">Qualification</label>
                 <input type="text" id="qualification" name="qualification" value="<?= htmlspecialchars($editing['qualification'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. B.Ed., TTC">
             </div>
+            <input type="hidden" name="designation" value="<?= htmlspecialchars($editing['designation'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+            <?php else: ?>
+            <div class="field">
+                <label for="designation">Designation</label>
+                <input type="text" id="designation" name="designation" required value="<?= htmlspecialchars($editing['designation'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Accountant">
+            </div>
+            <?php endif; ?>
             <div class="field">
                 <label for="phone">Phone Number</label>
                 <input type="text" id="phone" name="phone" value="<?= htmlspecialchars($editing['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. 9400708951">
@@ -397,9 +426,10 @@ require __DIR__ . '/includes/header.php';
                             <td>
                                 <strong><?= htmlspecialchars($member['full_name'], ENT_QUOTES, 'UTF-8') ?></strong>
                                 <div style="color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem;">
-                                    <?= htmlspecialchars($member['designation'], ENT_QUOTES, 'UTF-8') ?>
-                                    <?php if ($member['qualification'] !== ''): ?>
-                                        · <?= htmlspecialchars($member['qualification'], ENT_QUOTES, 'UTF-8') ?>
+                                    <?php if ($filterType === 'teaching'): ?>
+                                        <?= htmlspecialchars($member['qualification'] !== '' ? $member['qualification'] : 'Qualification not added', ENT_QUOTES, 'UTF-8') ?>
+                                    <?php else: ?>
+                                        <?= htmlspecialchars($member['designation'], ENT_QUOTES, 'UTF-8') ?>
                                     <?php endif; ?>
                                 </div>
                                 <?php if ($member['phone'] !== ''): ?>
@@ -497,6 +527,29 @@ require __DIR__ . '/includes/header.php';
         input.value = '';
         img.src = '';
         wrap.style.display = 'none';
+    });
+})();
+
+(function () {
+    const removeBtn = document.getElementById('staff-remove-photo');
+    const flag = document.getElementById('staff-remove-photo-flag');
+    const photoInput = document.getElementById('photo');
+    const note = document.getElementById('staff-photo-removed-note');
+    if (!removeBtn || !flag) return;
+
+    removeBtn.addEventListener('click', function () {
+        flag.value = '1';
+        const preview = removeBtn.closest('.image-preview-wrap');
+        const current = preview ? preview.querySelector('img.thumb') : null;
+        if (current) current.hidden = true;
+        removeBtn.hidden = true;
+        removeBtn.style.display = 'none';
+        if (note) note.hidden = false;
+        if (photoInput) photoInput.value = '';
+    });
+
+    photoInput?.addEventListener('change', function () {
+        if (this.files && this.files.length) flag.value = '0';
     });
 })();
 </script>

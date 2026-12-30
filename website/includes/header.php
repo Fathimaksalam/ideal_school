@@ -87,7 +87,7 @@ $facilityCurrent = str_contains((string) ($_SERVER['SCRIPT_NAME'] ?? ''), '/webs
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500..700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/website/assets/css/style.css?v=20261228facilities">
+    <link rel="stylesheet" href="/website/assets/css/style.css?v=20261230stafflift">
 </head>
 <body>
 

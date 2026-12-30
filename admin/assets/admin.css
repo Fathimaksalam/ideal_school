@@ -459,6 +459,10 @@ a.stat-card:hover {
     font-size: 0.88rem;
 }
 
+.btn[hidden] {
+    display: none;
+}
+
 .btn {
     display: inline-flex;
     align-items: center;
@@ -1105,7 +1109,39 @@ select.pe-kind {
     .pe-media-row input { flex-basis: 100%; order: 5; }
 }
 
+.staff-admin-section {
+    margin: 1.1rem 0 0.55rem;
+    font-size: 0.95rem;
+}
+
+.staff-admin-list {
+    display: grid;
+    gap: 0.55rem;
+}
+
+.staff-admin-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.8rem;
+    align-items: center;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.staff-admin-row.is-hidden {
+    opacity: 0.62;
+}
+
+.staff-admin-meta {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 0.15rem;
+}
+
 @media (max-width: 800px) {
+    .staff-admin-row { flex-wrap: wrap; }
     .admin-layout { grid-template-columns: 1fr; }
     .admin-sidebar {
         position: relative;

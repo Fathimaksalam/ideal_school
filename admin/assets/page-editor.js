@@ -142,7 +142,8 @@
     const undoBtn = document.getElementById('pe-undo');
     const saveBtn = document.getElementById('pe-save');
     const typeNames = { heading: 'Heading', subheading: 'Subheading', paragraph: 'Paragraph', table: 'Table', image: 'Photo' };
-    const textTypes = ['heading', 'subheading', 'paragraph'];
+    const textTypes = data.staffIntro ? ['subheading', 'paragraph'] : ['heading', 'subheading', 'paragraph'];
+    const insertTypes = data.staffIntro ? ['paragraph', 'subheading', 'image'] : Object.keys(typeNames);
     const files = new Map(); // element → newly chosen File
     let dirty = false;
     let undo = null;
@@ -298,7 +299,7 @@
         node.dataset.type = block.type;
 
         const menu = el('div', { class: 'pe-insert-menu', hidden: true });
-        Object.keys(typeNames).forEach(function (type) {
+        insertTypes.forEach(function (type) {
             menu.append(el('button', { type: 'button', class: 'btn btn-outline btn-sm', onclick: function () {
                 toggleMenu(false);
                 addBlock(type, node);

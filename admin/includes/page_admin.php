@@ -151,8 +151,10 @@ function page_admin_content_note(array $cfg, ?array $item): array
 
     $slug = (string) $item['slug'];
     if ($slug === 'teaching-staff' || $slug === 'non-teaching-staff') {
-        $staffType = $slug === 'teaching-staff' ? 'teaching' : 'non-teaching';
-        return ['Staff names and photos come from the <a href="/admin/staff?type=' . $staffType . '">Staff Directory</a>. Use the sections below for the introduction. While staff are listed there, headings and tables below are not shown on the website.', true];
+        $detail = $slug === 'teaching-staff'
+            ? 'name, qualification and phone number'
+            : 'name, designation and phone number';
+        return ['Edit the introduction here. Staff details are listed below, with ' . $detail . ' for each person.', true];
     }
     if ($slug === 'inspiration') {
         return ['The text and photo on this page are built into the website, so there are no sections to edit here.', false];
@@ -385,6 +387,20 @@ function page_admin_save(PDO $pdo, array $cfg): int
         $blocks = isset($_POST['blocks'])
             ? page_admin_prepare_blocks(page_admin_posted_list('blocks'), $oldBlocks, $newFiles)
             : null;
+        if ($blocks !== null && $cfg['type'] === 'about' && in_array((string) ($existing['slug'] ?? ''), ['teaching-staff', 'non-teaching-staff'], true)) {
+            foreach ($oldBlocks as $oldId => $oldBlock) {
+                if (in_array((string) ($oldBlock['block_type'] ?? ''), ['paragraph', 'subheading', 'image'], true)) {
+                    continue;
+                }
+                $blocks[] = [
+                    'id' => (int) $oldId,
+                    'type' => (string) $oldBlock['block_type'],
+                    'text' => $oldBlock['content_text'],
+                    'json' => $oldBlock['content_json'],
+                    'image' => $oldBlock['image_path'],
+                ];
+            }
+        }
         $media = page_admin_prepare_media(page_admin_posted_list('media'), $oldMedia, $cfg, $title, $newFiles);
 
         $oldBanner = $existing['banner_path'] ?? null;
@@ -637,6 +653,10 @@ function page_admin_run(PDO $pdo, string $type): void
 
     if ($item || isset($_GET['new'])) {
         page_admin_render_editor($pdo, $cfg, $item);
+        if ($cfg['type'] === 'about' && $item && in_array((string) ($item['slug'] ?? ''), ['teaching-staff', 'non-teaching-staff'], true)) {
+            require_once __DIR__ . '/staff_panel.php';
+            staff_admin_render_panel($pdo, (string) $item['slug'] === 'teaching-staff' ? 'teaching' : 'non-teaching', '/admin/about?edit=' . (int) $item['id']);
+        }
     } else {
         page_admin_render_list($pdo, $cfg);
     }
@@ -750,7 +770,11 @@ function page_admin_editor_blocks(PDO $pdo, array $cfg, ?array $item): array
     }
 
     $blocks = [];
+    $staffIntroOnly = $cfg['type'] === 'about' && in_array((string) ($item['slug'] ?? ''), ['teaching-staff', 'non-teaching-staff'], true);
     foreach (content_blocks_load($pdo, $cfg['type'], (int) $item['id']) as $row) {
+        if ($staffIntroOnly && !in_array((string) $row['block_type'], ['paragraph', 'subheading', 'image'], true)) {
+            continue;
+        }
         $table = json_decode((string) $row['content_json'], true);
         $blocks[] = [
             'id'      => (int) $row['id'],
@@ -791,6 +815,7 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
         'maxPost'   => ini_parse_quantity_compat((string) ini_get('post_max_size')),
         'hasBanner' => !empty($cfg['has_banner']),
         'banner'    => $item['banner_path'] ?? '',
+        'staffIntro' => $cfg['type'] === 'about' && in_array((string) ($item['slug'] ?? ''), ['teaching-staff', 'non-teaching-staff'], true),
     ];
     ?>
     <a class="pe-back" href="<?= $cfg['url'] ?>">← All <?= page_admin_e($cfg['heading']) ?></a>
@@ -880,13 +905,15 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
         <?php endif; ?>
 
         <?php if ($usesBlocks): ?>
+            <?php $staffIntroOnly = $cfg['type'] === 'about' && in_array((string) ($item['slug'] ?? ''), ['teaching-staff', 'non-teaching-staff'], true); ?>
             <div class="card">
-                <h2>Page content</h2>
-                <p class="pe-hint">This is the page from top to bottom. Use “+ Add here” to put something between two sections.</p>
+                <h2><?= $staffIntroOnly ? 'Introduction' : 'Page content' ?></h2>
+                <p class="pe-hint"><?= $staffIntroOnly ? 'This text appears above the staff list.' : 'This is the page from top to bottom. Use “+ Add here” to put something between two sections.' ?></p>
                 <div id="pe-blocks" class="pe-blocks"></div>
                 <div class="pe-add-end">
                     <span>Add to the end:</span>
                     <?php foreach (content_block_types() as $value => $label): ?>
+                        <?php if ($staffIntroOnly && !in_array($value, ['paragraph', 'subheading', 'image'], true)) continue; ?>
                         <button type="button" class="btn btn-outline btn-sm" data-add-block="<?= $value ?>"><?= $value === 'image' ? 'Photo' : page_admin_e($label) ?></button>
                     <?php endforeach; ?>
                 </div>

@@ -166,15 +166,17 @@ function staff_directory_html(array $groups): string
         $html .= '<section class="staff-section">';
         $html .= '<h3 class="staff-section-title">' . htmlspecialchars((string) $section, ENT_QUOTES, 'UTF-8') . '</h3>';
         $html .= '<div class="staff-grid">';
-        foreach ($members as $member) {
+        foreach (array_values($members) as $index => $member) {
             $name = trim((string) ($member['full_name'] ?? ''));
             $designation = trim((string) ($member['designation'] ?? ''));
             $qualification = trim((string) ($member['qualification'] ?? ''));
             $phone = trim((string) ($member['phone'] ?? ''));
             $photo = staff_photo_file($member['photo_path'] ?? null);
             $tel = staff_phone_href($phone);
+            $isTeaching = (($member['staff_type'] ?? '') === 'teaching');
+            $detail = $isTeaching ? $qualification : $designation;
 
-            $html .= '<article class="staff-card">';
+            $html .= '<article class="staff-card" style="--staff-delay:' . number_format(min($index, 8) * 0.06, 2, '.', '') . 's">';
             $html .= '<div class="staff-card-photo">';
             if ($photo) {
                 $html .= '<img src="' . htmlspecialchars($photo, ENT_QUOTES, 'UTF-8') . '" alt="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '">';
@@ -184,14 +186,11 @@ function staff_directory_html(array $groups): string
             $html .= '</div>';
             $html .= '<div class="staff-card-body">';
             $html .= '<h4>' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '</h4>';
-            if ($designation !== '' && !staff_designation_is_implied((string) $section, $designation)) {
-                $html .= '<p class="staff-card-role">' . htmlspecialchars($designation, ENT_QUOTES, 'UTF-8') . '</p>';
-            }
-            if ($qualification !== '') {
-                $html .= '<p class="staff-card-qual"><span>Qualification</span>' . htmlspecialchars($qualification, ENT_QUOTES, 'UTF-8') . '</p>';
+            if ($detail !== '') {
+                $html .= '<p class="staff-card-detail">' . htmlspecialchars($detail, ENT_QUOTES, 'UTF-8') . '</p>';
             }
             if ($phone !== '') {
-                $html .= '<p class="staff-card-phone"><span>Phone</span>';
+                $html .= '<p class="staff-card-phone">';
                 if ($tel !== '') {
                     $html .= '<a href="' . htmlspecialchars($tel, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($phone, ENT_QUOTES, 'UTF-8') . '</a>';
                 } else {

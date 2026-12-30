@@ -395,14 +395,6 @@ $inspParagraphsJson = json_encode(
             <div class="inspiration-copy">
                 <h2 class="inspiration-label"><?= htmlspecialchars($inspiration['title'] ?? 'Inspiration', ENT_QUOTES, 'UTF-8') ?></h2>
                 <h3><?= htmlspecialchars($inspiration['name'] ?? '', ENT_QUOTES, 'UTF-8') ?></h3>
-                <?php if (!empty($inspiration['role'])): ?>
-                    <p class="inspiration-role">
-                        <?= htmlspecialchars($inspiration['role'], ENT_QUOTES, 'UTF-8') ?>
-                        <?php if (!empty($inspiration['years'])): ?>
-                            <span><?= htmlspecialchars($inspiration['years'], ENT_QUOTES, 'UTF-8') ?></span>
-                        <?php endif; ?>
-                    </p>
-                <?php endif; ?>
                 <div class="title-accent"></div>
                 <?php if ($inspHomeParagraphs !== []): ?>
                     <div class="inspiration-message" id="inspiration-message">
