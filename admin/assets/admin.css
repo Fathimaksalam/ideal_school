@@ -29,7 +29,7 @@ a { color: var(--navy); text-decoration: none; }
 
 .admin-layout {
     display: grid;
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 240px minmax(0, 1fr);
     min-height: 100vh;
 }
 
@@ -232,6 +232,7 @@ a { color: var(--navy); text-decoration: none; }
     padding: 2rem 2.25rem;
     max-width: 1120px;
     width: 100%;
+    min-width: 0;
 }
 
 .page-head {
@@ -261,6 +262,7 @@ a { color: var(--navy); text-decoration: none; }
     padding: 1.5rem;
     margin-bottom: 1.5rem;
     box-shadow: 0 2px 10px rgba(0, 38, 74, 0.05);
+    min-width: 0;
 }
 
 .card h2 {
@@ -497,7 +499,7 @@ a.stat-card:hover {
 .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
 
 /* Tables */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; max-width: 100%; min-width: 0; }
 
 table {
     width: 100%;
@@ -1107,6 +1109,48 @@ select.pe-kind {
     .pe-row-tools { width: 100%; flex-wrap: wrap; }
     .pe-media-row { flex-wrap: wrap; }
     .pe-media-row input { flex-basis: 100%; order: 5; }
+}
+
+.enquiry-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 0.9rem;
+    align-items: end;
+    margin-bottom: 1rem;
+}
+
+.enquiry-filters .field {
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+.enquiry-filters .enquiry-search-field {
+    flex: 1 1 240px;
+}
+
+.enquiry-filters .enquiry-class-field {
+    flex: 0 1 160px;
+}
+
+.enquiry-filters .field input,
+.enquiry-filters .field select {
+    width: 100%;
+}
+
+.enquiry-filter-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding-bottom: 0.1rem;
+}
+
+@media (max-width: 800px) {
+    .enquiry-filters .enquiry-search-field,
+    .enquiry-filters .enquiry-class-field,
+    .enquiry-filter-actions {
+        flex: 1 1 100%;
+    }
 }
 
 .staff-admin-section {

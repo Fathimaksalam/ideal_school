@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/../lib/admission_ack.php';
 require_admin();
 
 $success = '';
@@ -40,6 +41,18 @@ if (!in_array($filter, ['all', 'new', 'contacted', 'closed'], true)) {
     $filter = 'all';
 }
 
+$school = require __DIR__ . '/../config/school.php';
+$classOptions = $school['admissions']['class_options'] ?? [];
+$classFilter = trim((string) ($_GET['class'] ?? ''));
+if ($classFilter !== '' && !in_array($classFilter, $classOptions, true)) {
+    $classFilter = '';
+}
+
+$search = trim((string) ($_GET['q'] ?? ''));
+if (strlen($search) > 80) {
+    $search = substr($search, 0, 80);
+}
+
 $viewId = isset($_GET['view']) && ctype_digit((string) $_GET['view']) ? (int) $_GET['view'] : 0;
 $viewing = null;
 if ($viewId > 0) {
@@ -48,13 +61,48 @@ if ($viewId > 0) {
     $viewing = $stmt->fetch() ?: null;
 }
 
-if ($filter === 'all') {
-    $enquiries = $pdo->query("SELECT * FROM admission_enquiries ORDER BY created_at DESC")->fetchAll();
-} else {
-    $stmt = $pdo->prepare("SELECT * FROM admission_enquiries WHERE status = ? ORDER BY created_at DESC");
-    $stmt->execute([$filter]);
-    $enquiries = $stmt->fetchAll();
+$where = [];
+$params = [];
+if ($filter !== 'all') {
+    $where[] = 'status = ?';
+    $params[] = $filter;
 }
+if ($classFilter !== '') {
+    $where[] = 'student_class = ?';
+    $params[] = $classFilter;
+}
+if ($search !== '') {
+    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+    $where[] = '(student_name LIKE ? OR father_name LIKE ? OR mother_name LIKE ? OR contact_no LIKE ? OR whatsapp LIKE ? OR mobile LIKE ? OR CONCAT(\'IEMS-\', YEAR(created_at), \'-\', LPAD(id, 5, \'0\')) LIKE ? OR CAST(id AS CHAR) LIKE ?)';
+    array_push($params, $like, $like, $like, $like, $like, $like, $like, $like);
+}
+
+$sql = 'SELECT * FROM admission_enquiries';
+if ($where !== []) {
+    $sql .= ' WHERE ' . implode(' AND ', $where);
+}
+$sql .= ' ORDER BY created_at DESC';
+$stmt = $pdo->prepare($sql);
+$stmt->execute($params);
+$enquiries = $stmt->fetchAll();
+
+$listQuery = static function (string $status, string $search, string $classFilter, int $viewId = 0): string {
+    $params = [];
+    if ($status !== 'all') {
+        $params['status'] = $status;
+    }
+    if ($search !== '') {
+        $params['q'] = $search;
+    }
+    if ($classFilter !== '') {
+        $params['class'] = $classFilter;
+    }
+    if ($viewId > 0) {
+        $params['view'] = $viewId;
+    }
+    return '/admin/enquiries' . ($params !== [] ? '?' . http_build_query($params) : '');
+};
+$listUrl = $listQuery($filter, $search, $classFilter);
 
 $newCount = (int) $pdo->query("SELECT COUNT(*) FROM admission_enquiries WHERE status = 'new'")->fetchColumn();
 
@@ -78,10 +126,10 @@ require __DIR__ . '/includes/header.php';
 <?php if ($viewing): ?>
     <div class="card" style="border: 2px solid var(--gold);">
         <div class="page-head" style="margin-bottom: 1rem;">
-            <h2 style="margin: 0;">Enquiry No: <?= (int) $viewing['id'] ?></h2>
+            <h2 style="margin: 0;">Application No: <?= htmlspecialchars(admission_application_no((int) $viewing['id'], $viewing['created_at'] ?? null), ENT_QUOTES, 'UTF-8') ?></h2>
             <div class="actions">
                 <a href="/website/admission-ack?id=<?= (int) $viewing['id'] ?>" class="btn btn-gold btn-sm">Download PDF</a>
-                <a href="/admin/enquiries?status=<?= htmlspecialchars($filter, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline btn-sm">Close Details</a>
+                <a href="<?= htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline btn-sm">Close Details</a>
             </div>
         </div>
 
@@ -117,24 +165,50 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 
 <div class="card" style="margin-bottom: 1.25rem;">
+    <form class="enquiry-filters" method="get" action="/admin/enquiries">
+        <?php if ($filter !== 'all'): ?>
+            <input type="hidden" name="status" value="<?= htmlspecialchars($filter, ENT_QUOTES, 'UTF-8') ?>">
+        <?php endif; ?>
+        <div class="field enquiry-search-field">
+            <label for="enquiry-search">Search name, contact, or application no.</label>
+            <input type="text" id="enquiry-search" name="q" value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>" placeholder="Name, phone, or IEMS-2026-00001">
+        </div>
+        <div class="field enquiry-class-field">
+            <label for="enquiry-class">Class</label>
+            <select id="enquiry-class" name="class">
+                <option value="">All classes</option>
+                <?php foreach ($classOptions as $classOption): ?>
+                    <option value="<?= htmlspecialchars($classOption, ENT_QUOTES, 'UTF-8') ?>" <?= $classFilter === $classOption ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($classOption, ENT_QUOTES, 'UTF-8') ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="enquiry-filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+            <?php if ($search !== '' || $classFilter !== ''): ?>
+                <a href="<?= htmlspecialchars($listQuery($filter, '', ''), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline btn-sm">Clear</a>
+            <?php endif; ?>
+        </div>
+    </form>
     <div class="actions" style="flex-wrap: wrap;">
-        <a href="/admin/enquiries" class="btn <?= $filter === 'all' ? 'btn-primary' : 'btn-outline' ?> btn-sm">All</a>
-        <a href="/admin/enquiries?status=new" class="btn <?= $filter === 'new' ? 'btn-primary' : 'btn-outline' ?> btn-sm">New (<?= $newCount ?>)</a>
-        <a href="/admin/enquiries?status=contacted" class="btn <?= $filter === 'contacted' ? 'btn-primary' : 'btn-outline' ?> btn-sm">Contacted</a>
-        <a href="/admin/enquiries?status=closed" class="btn <?= $filter === 'closed' ? 'btn-primary' : 'btn-outline' ?> btn-sm">Closed</a>
+        <a href="<?= htmlspecialchars($listQuery('all', $search, $classFilter), ENT_QUOTES, 'UTF-8') ?>" class="btn <?= $filter === 'all' ? 'btn-primary' : 'btn-outline' ?> btn-sm">All</a>
+        <a href="<?= htmlspecialchars($listQuery('new', $search, $classFilter), ENT_QUOTES, 'UTF-8') ?>" class="btn <?= $filter === 'new' ? 'btn-primary' : 'btn-outline' ?> btn-sm">New (<?= $newCount ?>)</a>
+        <a href="<?= htmlspecialchars($listQuery('contacted', $search, $classFilter), ENT_QUOTES, 'UTF-8') ?>" class="btn <?= $filter === 'contacted' ? 'btn-primary' : 'btn-outline' ?> btn-sm">Contacted</a>
+        <a href="<?= htmlspecialchars($listQuery('closed', $search, $classFilter), ENT_QUOTES, 'UTF-8') ?>" class="btn <?= $filter === 'closed' ? 'btn-primary' : 'btn-outline' ?> btn-sm">Closed</a>
     </div>
 </div>
 
 <div class="card">
     <h2>Applications (<?= count($enquiries) ?>)</h2>
     <?php if (empty($enquiries)): ?>
-        <p style="color: var(--muted);">No admission applications found for this filter.</p>
+        <p style="color: var(--muted);">No admission applications match this search.</p>
     <?php else: ?>
         <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
-                        <th>Enquiry No</th>
+                        <th>Application No</th>
                         <th>Student</th>
                         <th>Class</th>
                         <th>Parent Contact</th>
@@ -146,7 +220,7 @@ require __DIR__ . '/includes/header.php';
                 <tbody>
                     <?php foreach ($enquiries as $e): ?>
                         <tr>
-                            <td><strong>#<?= (int) $e['id'] ?></strong></td>
+                            <td><strong><?= htmlspecialchars(admission_application_no((int) $e['id'], $e['created_at'] ?? null), ENT_QUOTES, 'UTF-8') ?></strong></td>
                             <td>
                                 <strong><?= htmlspecialchars($e['student_name'], ENT_QUOTES, 'UTF-8') ?></strong>
                                 <div style="color: var(--muted); font-size: 0.82rem;"><?= htmlspecialchars($e['gender'], ENT_QUOTES, 'UTF-8') ?></div>
@@ -178,9 +252,9 @@ require __DIR__ . '/includes/header.php';
                             </td>
                             <td>
                                 <div class="actions">
-                                    <a href="/admin/enquiries?status=<?= htmlspecialchars($filter, ENT_QUOTES, 'UTF-8') ?>&view=<?= (int) $e['id'] ?>" class="btn btn-gold btn-sm">View</a>
+                                    <a href="<?= htmlspecialchars($listQuery($filter, $search, $classFilter, (int) $e['id']), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-gold btn-sm">View</a>
                                     <a href="/website/admission-ack?id=<?= (int) $e['id'] ?>" class="btn btn-outline btn-sm">PDF</a>
-                                    <form method="post" action="/admin/enquiries?status=<?= htmlspecialchars($filter, ENT_QUOTES, 'UTF-8') ?>">
+                                    <form method="post" action="<?= htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="action" value="update_status">
                                         <input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
@@ -190,7 +264,7 @@ require __DIR__ . '/includes/header.php';
                                             <option value="closed" <?= $e['status'] === 'closed' ? 'selected' : '' ?>>Closed</option>
                                         </select>
                                     </form>
-                                    <form method="post" action="/admin/enquiries?status=<?= htmlspecialchars($filter, ENT_QUOTES, 'UTF-8') ?>" onsubmit="return confirm('Delete this application?');">
+                                    <form method="post" action="<?= htmlspecialchars($listUrl, ENT_QUOTES, 'UTF-8') ?>" onsubmit="return confirm('Delete this application?');">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id" value="<?= (int) $e['id'] ?>">
