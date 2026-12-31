@@ -73,8 +73,23 @@ if ($classFilter !== '') {
 }
 if ($search !== '') {
     $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
-    $where[] = '(student_name LIKE ? OR father_name LIKE ? OR mother_name LIKE ? OR contact_no LIKE ? OR whatsapp LIKE ? OR mobile LIKE ? OR CONCAT(\'IEMS-\', YEAR(created_at), \'-\', LPAD(id, 5, \'0\')) LIKE ? OR CAST(id AS CHAR) LIKE ?)';
-    array_push($params, $like, $like, $like, $like, $like, $like, $like, $like);
+    $searchParts = [
+        'student_name LIKE ?',
+        'father_name LIKE ?',
+        'mother_name LIKE ?',
+        'contact_no LIKE ?',
+        'whatsapp LIKE ?',
+        'mobile LIKE ?',
+    ];
+    array_push($params, $like, $like, $like, $like, $like, $like);
+
+    $normalized = strtoupper((string) preg_replace('/\s+/', '', $search));
+    if (preg_match('/^(?:IEMS-?)?(?:\d{4}-?)?0*(\d+)$/', $normalized, $match)) {
+        $searchParts[] = 'id = ?';
+        $params[] = (int) $match[1];
+    }
+
+    $where[] = '(' . implode(' OR ', $searchParts) . ')';
 }
 
 $sql = 'SELECT * FROM admission_enquiries';
