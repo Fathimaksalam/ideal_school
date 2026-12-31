@@ -30,7 +30,6 @@
             <a href="/admin/notices" class="<?= ($adminPage ?? '') === 'notices' ? 'active' : '' ?>">Scrolling Notices</a>
             <a href="/admin/announcements" class="<?= ($adminPage ?? '') === 'announcements' ? 'active' : '' ?>">Announcements</a>
             <a href="/admin/leadership" class="<?= ($adminPage ?? '') === 'leadership' ? 'active' : '' ?>">Leadership Desk</a>
-            <a href="/admin/staff" class="<?= ($adminPage ?? '') === 'staff' ? 'active' : '' ?>">Staff Directory</a>
             <a href="/admin/events" class="<?= ($adminPage ?? '') === 'events' ? 'active' : '' ?>">Upcoming Events</a>
             <a href="/admin/achievements" class="<?= ($adminPage ?? '') === 'achievements' ? 'active' : '' ?>">Achievements</a>
             <a href="/admin/star_of_month" class="<?= ($adminPage ?? '') === 'star_of_month' ? 'active' : '' ?>">Star of the Month</a>

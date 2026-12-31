@@ -13,6 +13,7 @@ $starCount   = 0;
 $galCount    = 0;
 $aboutCount  = 0;
 $staffCount  = 0;
+$staffAdminUrl = '/admin/about';
 $academicCount = 0;
 $facilityCount = 0;
 $socialCount = 0;
@@ -47,6 +48,15 @@ if ($pdo) {
         $staffCount = (int) $pdo->query("SELECT COUNT(*) FROM staff_members WHERE is_active = 1")->fetchColumn();
     } catch (Throwable $e) {
         $staffCount = 0;
+    }
+    $staffAdminUrl = '/admin/about';
+    try {
+        $aboutStaffId = (int) $pdo->query("SELECT id FROM about_items WHERE slug = 'teaching-staff' LIMIT 1")->fetchColumn();
+        if ($aboutStaffId > 0) {
+            $staffAdminUrl = '/admin/about?edit=' . $aboutStaffId;
+        }
+    } catch (Throwable $e) {
+        $staffAdminUrl = '/admin/about';
     }
     try {
         $academicCount = (int) $pdo->query("SELECT COUNT(*) FROM academic_items WHERE is_active = 1")->fetchColumn();
@@ -136,7 +146,7 @@ require __DIR__ . '/includes/header.php';
         <strong><?= $leaderCount ?></strong>
         <span>Active Leadership Messages</span>
     </a>
-    <a class="stat-card" href="/admin/staff">
+    <a class="stat-card" href="<?= htmlspecialchars($staffAdminUrl, ENT_QUOTES, 'UTF-8') ?>">
         <strong><?= $staffCount ?></strong>
         <span>Active Staff Profiles</span>
     </a>

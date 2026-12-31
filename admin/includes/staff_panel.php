@@ -37,6 +37,8 @@ function staff_admin_render_panel(PDO $pdo, string $staffType, string $returnUrl
         <div class="alert alert-success">Staff details saved.</div>
     <?php elseif (isset($_GET['staff_photo_removed'])): ?>
         <div class="alert alert-success">Photo removed. Save the staff member if you changed anything else.</div>
+    <?php elseif (!empty($_GET['staff_error'])): ?>
+        <div class="alert alert-error"><?= htmlspecialchars(substr((string) $_GET['staff_error'], 0, 180), ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
     <div id="staff-form" class="card" <?= $editing ? 'style="border: 2px solid var(--gold);"' : '' ?>>
