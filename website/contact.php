@@ -98,16 +98,34 @@ require __DIR__ . '/includes/header.php';
                     <span class="contact-info-label">Address</span>
                     <p><?= htmlspecialchars($contact['address'], ENT_QUOTES, 'UTF-8') ?></p>
                 </div>
+                <?php
+                $officePhones = $contact['office_phones'] ?? $contact['phones'] ?? [];
+                $principalPhones = $contact['principal_phones'] ?? [];
+                ?>
+                <?php if (!empty($officePhones)): ?>
                 <div class="contact-info-item">
-                    <span class="contact-info-label">Phone</span>
-                    <p>
-                        <?php foreach ($contact['phones'] as $phone): ?>
-                            <a href="tel:<?= htmlspecialchars(preg_replace('/\s+/', '', $phone), ENT_QUOTES, 'UTF-8') ?>">
-                                <?= htmlspecialchars($phone, ENT_QUOTES, 'UTF-8') ?>
+                    <span class="contact-info-label">Office</span>
+                    <p class="contact-phone-list">
+                        <?php foreach ($officePhones as $phone): ?>
+                            <a href="tel:<?= htmlspecialchars(preg_replace('/\s+/', '', (string) $phone), ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string) $phone, ENT_QUOTES, 'UTF-8') ?>
                             </a>
                         <?php endforeach; ?>
                     </p>
                 </div>
+                <?php endif; ?>
+                <?php if (!empty($principalPhones)): ?>
+                <div class="contact-info-item">
+                    <span class="contact-info-label">Principal</span>
+                    <p class="contact-phone-list">
+                        <?php foreach ($principalPhones as $phone): ?>
+                            <a href="tel:<?= htmlspecialchars(preg_replace('/\s+/', '', (string) $phone), ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string) $phone, ENT_QUOTES, 'UTF-8') ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </p>
+                </div>
+                <?php endif; ?>
                 <div class="contact-info-item">
                     <span class="contact-info-label">Email</span>
                     <p>

@@ -3124,6 +3124,23 @@ body.nav-open {
     text-transform: uppercase;
 }
 
+.footer-contact-item .footer-phone-list {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.footer-contact-item .footer-phone-list a {
+    display: block;
+    color: inherit;
+    font-weight: 600;
+}
+
 .footer-contact-btn {
     display: inline-flex;
     align-items: center;
@@ -3196,6 +3213,13 @@ body.nav-open {
 
 .admission-form-panel .field.full {
     grid-column: 1 / -1;
+}
+
+.admission-form-panel .upload-size-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
 }
 
 .admission-form-panel label {
@@ -3365,6 +3389,13 @@ body.nav-open {
 }
 
 .contact-info-item a {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.contact-phone-list a,
+.admission-phone-list a {
+    display: block;
     color: var(--primary);
     font-weight: 600;
 }

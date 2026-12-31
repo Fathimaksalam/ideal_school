@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 
 $success   = '';
 $error     = '';
@@ -121,7 +122,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $id        = (int) ($_POST['id'] ?? 0);
             $title     = trim((string) ($_POST['title'] ?? ''));
             $subtitle  = trim((string) ($_POST['subtitle'] ?? ''));
-            $sortOrder = (int) ($_POST['sort_order'] ?? 0);
             $mediaType = (($_POST['media_type'] ?? 'image') === 'video') ? 'video' : 'image';
             $fileKey   = $mediaType === 'video' ? 'video' : 'image';
             $file      = $_FILES[$fileKey] ?? [];
@@ -177,18 +177,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $mediaType,
                         $imagePath,
                         $videoPath,
-                        $sortOrder,
+                        admin_next_sort_order($pdo, 'hero_banners'),
                     ]);
                     $success = 'Hero banner uploaded successfully.';
                 } else {
-                    $upd = $pdo->prepare('UPDATE hero_banners SET title = ?, subtitle = ?, media_type = ?, image_path = ?, video_path = ?, sort_order = ? WHERE id = ?');
+                    $upd = $pdo->prepare('UPDATE hero_banners SET title = ?, subtitle = ?, media_type = ?, image_path = ?, video_path = ? WHERE id = ?');
                     $upd->execute([
                         $title !== '' ? $title : null,
                         $subtitle !== '' ? $subtitle : null,
                         $mediaType,
                         $imagePath,
                         $videoPath,
-                        $sortOrder,
                         $id,
                     ]);
                     $success = 'Hero banner updated successfully.';
@@ -207,6 +206,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $error = 'No image or video to remove.';
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $success = admin_handle_order_move($pdo, 'hero_banners') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare('UPDATE hero_banners SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?');
@@ -268,7 +269,7 @@ require __DIR__ . '/includes/header.php';
     <h2><?= $editing ? 'Editing Banner #' . (int) $editing['id'] : 'Add New Hero Banner' ?></h2>
     <p style="color: var(--muted); font-size: 0.88rem; margin-top: -0.5rem; margin-bottom: 1rem;">
         <?= $editing
-            ? 'Update the title, content, display order, or replace the image or video.'
+            ? 'Update the title or content, or replace the image or video.'
             : 'Add an image or a video banner with a title and short description. Active banners play in order on the homepage.' ?>
     </p>
 
@@ -327,16 +328,14 @@ require __DIR__ . '/includes/header.php';
                 <input type="text" id="title" name="title" value="<?= htmlspecialchars($editing['title'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Ideal English Medium School">
             </div>
             <div class="field" id="imageField">
-                <label for="image"><?= ($editing && $editType === 'image' && !empty($editing['image_path'])) ? 'Replace Image (optional, max 5 MB)' : 'Banner Image (max 5 MB)' ?></label>
+                <label for="image"><?= ($editing && $editType === 'image' && !empty($editing['image_path'])) ? 'Replace Image (optional)' : 'Banner Image' ?></label>
                 <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp">
+                <?= admin_upload_hint_html('hero_image') ?>
             </div>
             <div class="field" id="videoField">
-                <label for="video"><?= ($editing && $editType === 'video' && !empty($editing['video_path'])) ? 'Replace Video (optional, max 40 MB)' : 'Banner Video (MP4 or WebM, max 40 MB)' ?></label>
+                <label for="video"><?= ($editing && $editType === 'video' && !empty($editing['video_path'])) ? 'Replace Video (optional)' : 'Banner Video' ?></label>
                 <input type="file" id="video" name="video" accept="video/mp4,video/webm">
-            </div>
-            <div class="field">
-                <label for="sort_order">Display Order</label>
-                <input type="number" id="sort_order" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
+                <?= admin_upload_hint_html('hero_video') ?>
             </div>
         </div>
 
@@ -372,7 +371,7 @@ require __DIR__ . '/includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($banners as $b): ?>
+                    <?php foreach ($banners as $index => $b): ?>
                         <?php $rowType = banner_media_type($b); ?>
                         <tr>
                             <td>
@@ -393,7 +392,7 @@ require __DIR__ . '/includes/header.php';
                                 <?php endif; ?>
                             </td>
                             <td><?= $rowType === 'video' ? 'Video' : 'Image' ?></td>
-                            <td><?= (int) $b['sort_order'] ?></td>
+                            <td><?php admin_order_controls('/admin/banners', (int) $b['id'], $index + 1, $index > 0, $index < count($banners) - 1); ?></td>
                             <td>
                                 <span class="badge <?= $b['is_active'] ? 'badge-active' : 'badge-inactive' ?>">
                                     <?= $b['is_active'] ? 'Active' : 'Hidden' ?>

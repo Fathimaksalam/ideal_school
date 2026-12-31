@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 
 $success   = '';
 $error     = '';
@@ -58,7 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $achievementTitle = trim((string) ($_POST['achievement_title'] ?? ''));
             $marks            = trim((string) ($_POST['marks'] ?? ''));
             $position         = trim((string) ($_POST['position'] ?? ''));
-            $sortOrder        = (int) ($_POST['sort_order'] ?? 0);
 
             if ($studentName === '') {
                 $error = 'Student name is required.';
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $marks !== '' ? $marks : null,
                         $position !== '' ? $position : null,
                         $imagePath,
-                        $sortOrder,
+                        admin_next_sort_order($pdo, 'achievements'),
                     ]);
                     $success = 'Achievement added successfully.';
                 }
@@ -89,7 +89,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $achievementTitle = trim((string) ($_POST['achievement_title'] ?? ''));
             $marks            = trim((string) ($_POST['marks'] ?? ''));
             $position         = trim((string) ($_POST['position'] ?? ''));
-            $sortOrder        = (int) ($_POST['sort_order'] ?? 0);
 
             $stmt = $pdo->prepare("SELECT * FROM achievements WHERE id = ?");
             $stmt->execute([$id]);
@@ -115,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($error === '') {
-                    $upd = $pdo->prepare("UPDATE achievements SET student_name = ?, student_class = ?, achievement_title = ?, marks = ?, position = ?, image_path = ?, sort_order = ? WHERE id = ?");
+                    $upd = $pdo->prepare("UPDATE achievements SET student_name = ?, student_class = ?, achievement_title = ?, marks = ?, position = ?, image_path = ? WHERE id = ?");
                     $upd->execute([
                         $studentName,
                         $studentClass !== '' ? $studentClass : null,
@@ -123,7 +122,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $marks !== '' ? $marks : null,
                         $position !== '' ? $position : null,
                         $newPath,
-                        $sortOrder,
                         $id,
                     ]);
                     $success = 'Achievement updated successfully.';
@@ -144,6 +142,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $error = 'No photo to remove.';
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $success = admin_handle_order_move($pdo, 'achievements') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $pdo->prepare("UPDATE achievements SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?")->execute([$id]);
@@ -248,12 +248,9 @@ require __DIR__ . '/includes/header.php';
                 <input type="text" id="position" name="position" value="<?= htmlspecialchars($editing['position'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. 1st Prize / A Grade">
             </div>
             <div class="field">
-                <label for="image"><?= ($editing && !empty($editing['image_path'])) ? 'Replace Photo (optional)' : 'Student Photo (optional, max 5 MB)' ?></label>
+                <label for="image"><?= ($editing && !empty($editing['image_path'])) ? 'Replace Photo (optional)' : 'Student Photo (optional)' ?></label>
                 <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp">
-            </div>
-            <div class="field">
-                <label for="sort_order">Display Order</label>
-                <input type="number" id="sort_order" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
+                <?= admin_upload_hint_html('achievement') ?>
             </div>
         </div>
 
@@ -279,12 +276,13 @@ require __DIR__ . '/includes/header.php';
                         <th>Student &amp; Class</th>
                         <th>Achievement</th>
                         <th>Marks / Position</th>
+                        <th>Order</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($achievements as $a): ?>
+                    <?php foreach ($achievements as $index => $a): ?>
                         <tr>
                             <td>
                                 <?php if (!empty($a['image_path'])): ?>
@@ -311,6 +309,7 @@ require __DIR__ . '/includes/header.php';
                                     <span style="color: var(--muted);">—</span>
                                 <?php endif; ?>
                             </td>
+                            <td><?php admin_order_controls('/admin/achievements', (int) $a['id'], $index + 1, $index > 0, $index < count($achievements) - 1); ?></td>
                             <td>
                                 <span class="badge <?= $a['is_active'] ? 'badge-active' : 'badge-inactive' ?>">
                                     <?= $a['is_active'] ? 'Active' : 'Hidden' ?>

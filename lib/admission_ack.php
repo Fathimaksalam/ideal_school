@@ -73,7 +73,14 @@ function build_admission_ack_pdf(array $row, array $school): FPDF
         : date('d M Y, h:i A');
 
     $contact = $school['contact'] ?? [];
-    $phones  = isset($contact['phones']) && is_array($contact['phones']) ? implode(', ', $contact['phones']) : '';
+    $officePhones = isset($contact['office_phones']) && is_array($contact['office_phones'])
+        ? $contact['office_phones']
+        : (isset($contact['phones']) && is_array($contact['phones']) ? $contact['phones'] : []);
+    $principalPhones = isset($contact['principal_phones']) && is_array($contact['principal_phones'])
+        ? $contact['principal_phones']
+        : [];
+    $phones  = implode(', ', $officePhones);
+    $principal = implode(', ', $principalPhones);
     $email   = $contact['email'] ?? '';
 
     $pdf = new FPDF('P', 'mm', 'A4');
@@ -99,7 +106,10 @@ function build_admission_ack_pdf(array $row, array $school): FPDF
     $pdf->Cell(126, 4.4, $location, 0, 1, 'R');
     $officeLine = [];
     if ($phones !== '') {
-        $officeLine[] = 'Phone: ' . $phones;
+        $officeLine[] = 'Office: ' . $phones;
+    }
+    if ($principal !== '') {
+        $officeLine[] = 'Principal: ' . $principal;
     }
     if ($email !== '') {
         $officeLine[] = 'Email: ' . $email;

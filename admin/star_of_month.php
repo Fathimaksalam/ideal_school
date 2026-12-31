@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 require_once __DIR__ . '/../lib/star_of_month.php';
 
 $success   = '';
@@ -69,7 +70,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $studentName  = trim((string) ($_POST['student_name'] ?? ''));
             $studentClass = trim((string) ($_POST['student_class'] ?? ''));
             $monthLabel   = star_month_label_from_input($_POST['month_value'] ?? '');
-            $sortOrder    = (int) ($_POST['sort_order'] ?? 0);
 
             if ($studentName === '') {
                 $error = 'Student name is required.';
@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $studentClass,
                         $monthLabel,
                         $imagePath,
-                        $sortOrder,
+                        admin_next_sort_order($pdo, 'star_of_month'),
                     ]);
                     $success = 'Star of the Month added. It now appears on the homepage.';
                 }
@@ -98,7 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $studentName  = trim((string) ($_POST['student_name'] ?? ''));
             $studentClass = trim((string) ($_POST['student_class'] ?? ''));
             $monthLabel   = star_month_label_from_input($_POST['month_value'] ?? '');
-            $sortOrder    = (int) ($_POST['sort_order'] ?? 0);
 
             $stmt = $pdo->prepare("SELECT * FROM star_of_month WHERE id = ?");
             $stmt->execute([$id]);
@@ -123,13 +122,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($error === '') {
-                    $upd = $pdo->prepare("UPDATE star_of_month SET student_name = ?, student_class = ?, month_label = ?, image_path = ?, sort_order = ? WHERE id = ?");
+                    $upd = $pdo->prepare("UPDATE star_of_month SET student_name = ?, student_class = ?, month_label = ?, image_path = ? WHERE id = ?");
                     $upd->execute([
                         $studentName,
                         $studentClass,
                         $monthLabel,
                         $newPath,
-                        $sortOrder,
                         $id,
                     ]);
                     $success = 'Star of the Month updated.';
@@ -147,6 +145,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $error = 'No photo to remove.';
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $success = admin_handle_order_move($pdo, 'star_of_month') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $pdo->prepare("UPDATE star_of_month SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?")->execute([$id]);
@@ -248,12 +248,9 @@ require __DIR__ . '/includes/header.php';
                 <input type="month" id="month_value" name="month_value" value="<?= htmlspecialchars($monthValue, ENT_QUOTES, 'UTF-8') ?>" required>
             </div>
             <div class="field">
-                <label for="image"><?= $editing ? ($currentPhoto ? 'Replace Photo (optional)' : 'Student Photo (optional, max 5 MB)') : 'Student Photo * (max 5 MB)' ?></label>
+                <label for="image"><?= $editing ? ($currentPhoto ? 'Replace Photo (optional)' : 'Student Photo (optional)') : 'Student Photo *' ?></label>
                 <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" <?= $editing ? '' : 'required' ?>>
-            </div>
-            <div class="field">
-                <label for="sort_order">Display Order</label>
-                <input type="number" id="sort_order" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
+                <?= admin_upload_hint_html('star') ?>
             </div>
         </div>
 
@@ -279,12 +276,13 @@ require __DIR__ . '/includes/header.php';
                         <th>Student</th>
                         <th>Class</th>
                         <th>Month</th>
+                        <th>Order</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($stars as $star): ?>
+                    <?php foreach ($stars as $index => $star): ?>
                         <?php $thumb = star_photo_file($star['image_path'] ?? null); ?>
                         <tr>
                             <td>
@@ -297,6 +295,7 @@ require __DIR__ . '/includes/header.php';
                             <td><strong><?= htmlspecialchars($star['student_name'], ENT_QUOTES, 'UTF-8') ?></strong></td>
                             <td><?= htmlspecialchars($star['student_class'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars(star_display_month($star['month_label'] ?? '') ?: '—', ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?php admin_order_controls('/admin/star_of_month', (int) $star['id'], $index + 1, $index > 0, $index < count($stars) - 1); ?></td>
                             <td>
                                 <span class="badge <?= $star['is_active'] ? 'badge-active' : 'badge-inactive' ?>">
                                     <?= $star['is_active'] ? 'Active' : 'Hidden' ?>

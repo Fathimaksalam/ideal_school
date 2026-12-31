@@ -1,12 +1,14 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 require_once __DIR__ . '/../lib/page_banners.php';
 require_once __DIR__ . '/../lib/content_blocks.php';
 
 $success = '';
 $error   = '';
 $pages   = page_banner_pages();
+$aboutSlots = about_home_photo_slots();
 $bannerDir = '/media/pages/banners/';
 
 function page_banner_delete_file(?string $webPath): void
@@ -25,6 +27,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Invalid session token. Please refresh and try again.';
     } elseif (!$pdo) {
         $error = 'Database connection is unavailable.';
+    } elseif ($pageKey === 'about_home') {
+        try {
+            $changed = false;
+            foreach ($aboutSlots as $slot => $info) {
+                $current = about_home_photo_saved_path($pdo, $slot);
+                $next = $current;
+                $uploaded = null;
+                $removeName = 'remove_' . $slot;
+                $fileName = $slot . '_file';
+
+                if (!empty($_POST[$removeName])) {
+                    $next = '';
+                }
+
+                $file = $_FILES[$fileName] ?? null;
+                if (is_array($file) && (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                    $uploaded = about_home_photo_upload($file, $slot);
+                    $next = $uploaded;
+                }
+
+                if ($next === $current) {
+                    continue;
+                }
+
+                about_home_photo_save($pdo, $slot, $next !== '' ? $next : null);
+                if ($current !== '' && $current !== $next) {
+                    about_home_photo_delete($current);
+                }
+                $changed = true;
+            }
+
+            if (!$changed) {
+                throw new RuntimeException('Please choose a photo to change, or tick Remove.');
+            }
+
+            $success = 'Homepage About Us photos updated. The website now shows these images.';
+        } catch (Throwable $e) {
+            $error = $e instanceof RuntimeException
+                ? $e->getMessage()
+                : 'The About Us photos could not be saved. Please try again.';
+        }
     } elseif (!isset($pages[$pageKey])) {
         $error = 'That page could not be updated.';
     } else {
@@ -118,7 +161,7 @@ require __DIR__ . '/includes/header.php';
 <div class="page-head">
     <div>
         <h1>Page Banners</h1>
-        <p class="page-lead">Add a banner image to inner pages such as Admissions, Events, Gallery, and Contact. A wide photo works best. JPG, PNG or WebP, up to 5 MB.</p>
+        <p class="page-lead">Change the homepage About Us photos, and add banner images to inner pages such as Admissions, Events, Gallery, and Contact. JPG, PNG or WebP, up to 5 MB.</p>
     </div>
 </div>
 
@@ -128,6 +171,45 @@ require __DIR__ . '/includes/header.php';
 <?php if ($error !== ''): ?>
     <div class="alert alert-error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
 <?php endif; ?>
+
+<div class="card">
+    <h2>Homepage About Us</h2>
+    <p class="pe-hint">Choose a photo, check the preview, then click Save About Us photos. <a href="/#about" target="_blank" rel="noopener">Open homepage About Us</a></p>
+    <form method="post" action="/admin/page_banners" enctype="multipart/form-data" id="about-home-photo-form">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="page_key" value="about_home">
+        <div class="about-home-photos">
+            <?php foreach ($aboutSlots as $slot => $info): ?>
+                <?php
+                $savedPath = $banners[$info['key']] ?? '';
+                $hasSaved = $savedPath !== '' && is_file(dirname(__DIR__) . $savedPath);
+                $preview = $hasSaved ? $savedPath : about_home_photo_src($pdo, $slot);
+                ?>
+                <div class="about-home-photo">
+                    <h3><?= htmlspecialchars($info['label'], ENT_QUOTES, 'UTF-8') ?></h3>
+                    <img class="about-home-photo-preview<?= $slot === 'inset' ? ' is-inset' : '' ?>" src="<?= htmlspecialchars($preview, ENT_QUOTES, 'UTF-8') ?>" alt="" data-about-preview="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>">
+                    <div class="pe-banner-actions">
+                        <label class="btn btn-outline pe-file-btn about-home-file-btn">
+                            <span><?= $hasSaved ? 'Change photo' : 'Choose photo' ?></span>
+                            <input type="file" name="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>_file" accept="image/jpeg,image/png,image/webp" data-about-file="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>">
+                        </label>
+                        <?= admin_upload_hint_html($slot === 'inset' ? 'about_inset' : 'about_main') ?>
+                        <p class="about-home-file-name" data-about-file-name="<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>">No new photo selected</p>
+                        <?php if ($hasSaved): ?>
+                            <label class="pe-check">
+                                <input type="checkbox" name="remove_<?= htmlspecialchars($slot, ENT_QUOTES, 'UTF-8') ?>" value="1">
+                                Remove current photo
+                            </label>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <div class="actions">
+            <button type="submit" class="btn btn-primary">Save About Us photos</button>
+        </div>
+    </form>
+</div>
 
 <?php foreach ($pages as $pageKey => $page): ?>
     <?php
@@ -149,6 +231,7 @@ require __DIR__ . '/includes/header.php';
                         <span><?= $hasBanner ? 'Change banner' : 'Choose banner' ?></span>
                         <input type="file" name="banner_file" accept="image/jpeg,image/png,image/webp">
                     </label>
+                    <?= admin_upload_hint_html('page_banner') ?>
                     <?php if ($hasBanner): ?>
                         <label class="pe-check">
                             <input type="checkbox" name="remove_banner" value="1">
@@ -161,5 +244,36 @@ require __DIR__ . '/includes/header.php';
         </form>
     </div>
 <?php endforeach; ?>
+
+<script>
+(function () {
+    document.querySelectorAll('[data-about-file]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            const slot = input.getAttribute('data-about-file');
+            const file = input.files && input.files[0];
+            const preview = document.querySelector('[data-about-preview="' + slot + '"]');
+            const nameEl = document.querySelector('[data-about-file-name="' + slot + '"]');
+            const label = input.closest('label');
+            const labelText = label ? label.querySelector('span') : null;
+
+            if (!file) {
+                if (nameEl) nameEl.textContent = 'No new photo selected';
+                return;
+            }
+
+            if (nameEl) nameEl.textContent = 'Selected: ' + file.name + '. Click Save About Us photos.';
+            if (labelText) labelText.textContent = 'Change photo';
+
+            if (preview && file.type.indexOf('image/') === 0) {
+                const reader = new FileReader();
+                reader.onload = function () {
+                    preview.src = String(reader.result || preview.src);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    });
+})();
+</script>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

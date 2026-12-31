@@ -13,6 +13,7 @@ require_once __DIR__ . '/../lib/about.php';
 require_once __DIR__ . '/../lib/star_of_month.php';
 require_once __DIR__ . '/../lib/urls.php';
 require_once __DIR__ . '/../lib/facilities.php';
+require_once __DIR__ . '/../lib/page_banners.php';
 
 // Load active hero banners, notices, leadership messages, events, achievements, and Star of the Month from MySQL (managed via Admin Panel)
 $banners       = [];
@@ -280,12 +281,8 @@ $noticeRepeat = max(1, (int) ceil(6 / count($notices)));
 <section id="about" class="section">
     <div class="container">
         <?php
-        $mainPhoto  = is_file(dirname(__DIR__) . '/media/about/about-1.jpg')
-            ? '/media/about/about-1.jpg'
-            : 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=900&q=80';
-        $insetPhoto = is_file(dirname(__DIR__) . '/media/about/about-2.jpg')
-            ? '/media/about/about-2.jpg'
-            : 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=700&q=80';
+        $mainPhoto  = about_home_photo_src($pdo ?? null, 'main');
+        $insetPhoto = about_home_photo_src($pdo ?? null, 'inset');
         ?>
         <div class="about-modern">
             <!-- Left: Clean Overlapping Featured Photo + Gold Frame + Badge -->

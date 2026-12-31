@@ -6,6 +6,7 @@
 function staff_admin_render_panel(PDO $pdo, string $staffType, string $returnUrl): void
 {
     require_once dirname(__DIR__, 2) . '/lib/staff.php';
+    require_once __DIR__ . '/admin_ui.php';
 
     $isTeaching = $staffType === 'teaching';
     $editing = null;
@@ -25,11 +26,6 @@ function staff_admin_render_panel(PDO $pdo, string $staffType, string $returnUrl
     }
 
     $groups = staff_group_by_section($members);
-    $nextOrder = 0;
-    foreach ($members as $member) {
-        $nextOrder = max($nextOrder, (int) $member['sort_order']);
-    }
-    $nextOrder += 10;
     $formAction = '/admin/staff';
     $editBase = $returnUrl . '&staff_edit=';
     ?>
@@ -104,10 +100,7 @@ function staff_admin_render_panel(PDO $pdo, string $staffType, string $returnUrl
                 <div class="field">
                     <label for="staff_photo"><?= $editing && !empty($editing['photo_path']) ? 'Replace photo (optional)' : 'Photo (optional)' ?></label>
                     <input type="file" id="staff_photo" name="photo" accept="image/jpeg,image/png,image/webp">
-                </div>
-                <div class="field">
-                    <label for="staff_sort">Display order</label>
-                    <input type="number" id="staff_sort" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? $nextOrder) ?>">
+                    <?= admin_upload_hint_html('staff') ?>
                 </div>
             </div>
 
@@ -190,7 +183,7 @@ function staff_admin_render_panel(PDO $pdo, string $staffType, string $returnUrl
             <?php foreach ($groups as $section => $sectionMembers): ?>
                 <h3 class="staff-admin-section"><?= htmlspecialchars((string) $section, ENT_QUOTES, 'UTF-8') ?></h3>
                 <div class="staff-admin-list">
-                    <?php foreach ($sectionMembers as $member): ?>
+                    <?php foreach ($sectionMembers as $memberIndex => $member): ?>
                         <?php
                         $detail = $isTeaching
                             ? trim((string) $member['qualification'])
@@ -208,6 +201,7 @@ function staff_admin_render_panel(PDO $pdo, string $staffType, string $returnUrl
                                 </div>
                             </div>
                             <div class="actions">
+                                <?php admin_order_controls('/admin/staff', (int) $member['id'], $memberIndex + 1, $memberIndex > 0, $memberIndex < count($sectionMembers) - 1, ['return' => $returnUrl]); ?>
                                 <a class="btn btn-gold btn-sm" href="<?= htmlspecialchars($editBase . (int) $member['id'], ENT_QUOTES, 'UTF-8') ?>#staff-form">Edit</a>
                                 <form method="post" action="<?= htmlspecialchars($formAction, ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">

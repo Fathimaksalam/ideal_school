@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 
 $success   = '';
 $error     = '';
@@ -82,7 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'upload') {
             $title     = trim((string) ($_POST['title'] ?? ''));
             $linkUrl   = announcement_safe_link((string) ($_POST['link_url'] ?? ''));
-            $sortOrder = (int) ($_POST['sort_order'] ?? 0);
             $files     = $_FILES['images'] ?? null;
             $uploaded  = 0;
 
@@ -110,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if ($count > 1 && $itemTitle !== null) {
                             $itemTitle .= ' ' . ($uploaded + 1);
                         }
-                        $stmt->execute([$itemTitle, $webPath, $linkUrl, $sortOrder + $uploaded]);
+                        $stmt->execute([$itemTitle, $webPath, $linkUrl, admin_next_sort_order($pdo, 'announcements')]);
                         $uploaded++;
                     } elseif ($error === '') {
                         $error = $fileError;
@@ -131,7 +131,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $title     = trim((string) ($_POST['title'] ?? ''));
             $rawLink   = trim((string) ($_POST['link_url'] ?? ''));
             $linkUrl   = announcement_safe_link($rawLink);
-            $sortOrder = (int) ($_POST['sort_order'] ?? 0);
 
             $stmt = $pdo->prepare("SELECT * FROM announcements WHERE id = ?");
             $stmt->execute([$id]);
@@ -156,12 +155,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($error === '') {
-                    $upd = $pdo->prepare("UPDATE announcements SET title = ?, image_path = ?, link_url = ?, sort_order = ? WHERE id = ?");
+                    $upd = $pdo->prepare("UPDATE announcements SET title = ?, image_path = ?, link_url = ? WHERE id = ?");
                     $upd->execute([
                         $title !== '' ? $title : null,
                         $newPath,
                         $linkUrl,
-                        $sortOrder,
                         $id,
                     ]);
                     $success = 'Announcement updated successfully.';
@@ -180,6 +178,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $error = 'No poster to remove.';
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $success = admin_handle_order_move($pdo, 'announcements') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare("UPDATE announcements SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?");
@@ -237,7 +237,7 @@ require __DIR__ . '/includes/header.php';
     <h2><?= $editing ? 'Editing Announcement #' . (int) $editing['id'] : 'Add Announcement Posters' ?></h2>
     <p style="color: var(--muted); font-size: 0.88rem; margin-top: -0.5rem; margin-bottom: 1rem;">
         <?= $editing
-            ? 'Update the title, link, order, or replace the poster. The homepage shows the full poster without cropping.'
+            ? 'Update the title or link, or replace the poster. The homepage shows the full poster without cropping.'
             : 'Upload one or more poster images. Active posters appear in a homepage popup, all shown at the same display size with the full image visible.' ?>
     </p>
 
@@ -275,16 +275,14 @@ require __DIR__ . '/includes/header.php';
             </div>
             <div class="field">
                 <?php if ($editing): ?>
-                    <label for="image"><?= !empty($editing['image_path']) ? 'Replace Poster (optional, max 8 MB)' : 'Poster Image (max 8 MB)' ?></label>
+                    <label for="image"><?= !empty($editing['image_path']) ? 'Replace Poster (optional)' : 'Poster Image' ?></label>
                     <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" <?= empty($editing['image_path']) ? 'required' : '' ?>>
+                    <?= admin_upload_hint_html('announcement') ?>
                 <?php else: ?>
-                    <label for="images">Poster Images (JPG/PNG/WebP, max 8 MB each)</label>
+                    <label for="images">Poster Images</label>
                     <input type="file" id="images" name="images[]" accept="image/jpeg,image/png,image/webp" multiple required>
+                    <?= admin_upload_hint_html('announcement') ?>
                 <?php endif; ?>
-            </div>
-            <div class="field">
-                <label for="sort_order">Display Order</label>
-                <input type="number" id="sort_order" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
             </div>
         </div>
 
@@ -319,7 +317,7 @@ require __DIR__ . '/includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($announcements as $item): ?>
+                    <?php foreach ($announcements as $index => $item): ?>
                         <tr>
                             <td>
                                 <?php if (!empty($item['image_path'])): ?>
@@ -336,7 +334,7 @@ require __DIR__ . '/includes/header.php';
                                     </div>
                                 <?php endif; ?>
                             </td>
-                            <td><?= (int) $item['sort_order'] ?></td>
+                            <td><?php admin_order_controls('/admin/announcements', (int) $item['id'], $index + 1, $index > 0, $index < count($announcements) - 1); ?></td>
                             <td>
                                 <span class="badge <?= $item['is_active'] ? 'badge-active' : 'badge-inactive' ?>">
                                     <?= $item['is_active'] ? 'Active' : 'Hidden' ?>

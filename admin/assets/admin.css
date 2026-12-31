@@ -430,10 +430,77 @@ a.stat-card:hover {
 .field input[type="password"],
 .field input[type="number"],
 .field input[type="url"],
+.field input[type="tel"],
 .field input[type="month"],
 .field input[type="file"],
 .field select,
 .field textarea {
+    padding: 0.62rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: inherit;
+    font-size: 0.94rem;
+    background: #fff;
+}
+
+.field-hint {
+    margin: 0 0 0.55rem;
+    color: var(--muted);
+    font-size: 0.84rem;
+}
+
+.upload-size-hint {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+.order-move {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    white-space: nowrap;
+}
+
+.table-wrap table {
+    min-width: 760px;
+}
+
+.order-move form {
+    margin: 0;
+}
+
+.order-move-num {
+    min-width: 1.2rem;
+    text-align: center;
+    font-weight: 600;
+}
+
+.order-move .pe-tool:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.phone-admin-field + .phone-admin-field {
+    margin-top: 0.35rem;
+}
+
+.phone-admin-list {
+    display: grid;
+    gap: 0.55rem;
+    margin-bottom: 0.7rem;
+}
+
+.phone-admin-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.55rem;
+    align-items: center;
+}
+
+.phone-admin-row input[type="text"] {
+    width: 100%;
     padding: 0.62rem 0.8rem;
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -1072,6 +1139,50 @@ select.pe-kind {
     display: grid;
     gap: 0.7rem;
     align-content: start;
+}
+
+.about-home-photos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.1rem;
+    margin-bottom: 1rem;
+}
+
+.about-home-photo h3 {
+    margin: 0 0 0.55rem;
+    font-size: 0.95rem;
+}
+
+.about-home-photo-preview {
+    display: block;
+    width: 148px;
+    height: 112px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--ivory);
+    margin-bottom: 0.75rem;
+}
+
+.about-home-photo-preview.is-inset {
+    width: 132px;
+    height: 100px;
+}
+
+.about-home-file-btn input {
+    font-size: 1rem;
+}
+
+.about-home-file-name {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+@media (max-width: 800px) {
+    .about-home-photos {
+        grid-template-columns: 1fr;
+    }
 }
 
 .pe-savebar {

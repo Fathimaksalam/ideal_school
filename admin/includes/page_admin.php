@@ -8,6 +8,7 @@
 
 require_once dirname(__DIR__, 2) . '/lib/content_blocks.php';
 require_once dirname(__DIR__, 2) . '/lib/urls.php';
+require_once __DIR__ . '/admin_ui.php';
 
 /** Problems the admin can fix; the message is shown as is. */
 class PageAdminException extends Exception
@@ -809,7 +810,7 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
         'blocks'    => $usesBlocks ? page_admin_editor_blocks($pdo, $cfg, $item) : null,
         'media'     => $item ? page_admin_load_media($pdo, $cfg, (int) $item['id']) : [],
         'mediaKind' => $cfg['media']['kind'],
-        'imageRule' => ['accept' => PAGE_ADMIN_IMAGE_RULE['accept'], 'maxMb' => PAGE_ADMIN_IMAGE_RULE['max_mb']],
+        'imageRule' => ['accept' => PAGE_ADMIN_IMAGE_RULE['accept'], 'maxMb' => PAGE_ADMIN_IMAGE_RULE['max_mb'], 'hint' => admin_upload_hint('page_photo')],
         'mediaRule' => ['accept' => $rule['accept'], 'maxMb' => $rule['max_mb']],
         'maxFiles'  => (int) ini_get('max_file_uploads') ?: 20,
         'maxPost'   => ini_parse_quantity_compat((string) ini_get('post_max_size')),
@@ -883,7 +884,7 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
             <?php $bannerPath = trim((string) ($item['banner_path'] ?? '')); ?>
             <div class="card">
                 <h2>Banner image</h2>
-                <p class="pe-hint">Shown at the top of this page. A wide photo works best. <?= page_admin_e(PAGE_ADMIN_IMAGE_RULE['formats']) ?>, up to <?= PAGE_ADMIN_IMAGE_RULE['max_mb'] ?> MB.</p>
+                <p class="pe-hint">Shown at the top of this page. A wide photo works best. <?= page_admin_e(admin_upload_hint('page_banner')) ?></p>
                 <div class="pe-banner-box">
                     <img id="pe-banner-preview" class="pe-banner-preview" src="<?= $bannerPath !== '' ? page_admin_e($bannerPath) : '' ?>" alt="" <?= $bannerPath === '' ? 'hidden' : '' ?>>
                     <div class="pe-banner-actions">
@@ -922,7 +923,7 @@ function page_admin_render_editor(PDO $pdo, array $cfg, ?array $item): void
 
         <div class="card">
             <h2><?= $isImage ? 'Photo gallery' : 'Downloads' ?></h2>
-            <p class="pe-hint"><?= $isImage ? 'Shown below the page content.' : 'Shown as download buttons below the page content.' ?> <?= page_admin_e($rule['formats']) ?>, up to <?= $rule['max_mb'] ?> MB each.</p>
+            <p class="pe-hint"><?= $isImage ? 'Shown below the page content. ' . page_admin_e(admin_upload_hint($cfg['type'] === 'facility' ? 'facility_photo' : 'page_photo')) : 'Shown as download buttons below the page content. ' . page_admin_e($rule['formats']) . ', up to ' . $rule['max_mb'] . ' MB each.' ?></p>
             <div id="pe-media" class="pe-media"></div>
             <label class="btn btn-outline pe-file-btn">
                 + Add <?= $isImage ? 'photos' : 'files' ?>

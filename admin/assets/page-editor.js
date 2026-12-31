@@ -288,7 +288,8 @@
             label.textContent = 'Change photo';
             markDirty();
         } });
-        return el('div', { class: 'pe-photo-box' }, preview, el('label', { class: 'btn btn-outline btn-sm pe-file-btn' }, label, input));
+        const hint = el('p', { class: 'upload-size-hint' }, data.imageRule.hint || 'JPG, PNG or WebP. File size up to 5 MB. Recommended 1200 × 900 px.');
+        return el('div', { class: 'pe-photo-box' }, preview, el('label', { class: 'btn btn-outline btn-sm pe-file-btn' }, label, input), hint);
     }
 
     /* Sections */

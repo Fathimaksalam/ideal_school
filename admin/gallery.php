@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 
 $success   = '';
 $error     = '';
@@ -50,7 +51,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'upload') {
             $title     = trim((string) ($_POST['title'] ?? ''));
             $category  = trim((string) ($_POST['category'] ?? ''));
-            $sortOrder = (int) ($_POST['sort_order'] ?? 0);
 
             if (empty($_FILES['images']['name'][0])) {
                 $error = 'Please select at least one photo to upload.';
@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     $webPath = save_gallery_photo($_FILES['images']['tmp_name'][$i], (int) $_FILES['images']['size'][$i], $uploadDir, $error);
                     if ($webPath !== null) {
-                        $stmt->execute([$title !== '' ? $title : null, $category, $webPath, $sortOrder]);
+                        $stmt->execute([$title !== '' ? $title : null, $category, $webPath, admin_next_sort_order($pdo, 'gallery_photos')]);
                         $uploadedCount++;
                     }
                 }
@@ -80,7 +80,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $id        = (int) ($_POST['id'] ?? 0);
             $title     = trim((string) ($_POST['title'] ?? ''));
             $category  = trim((string) ($_POST['category'] ?? ''));
-            $sortOrder = (int) ($_POST['sort_order'] ?? 0);
 
             $stmt = $pdo->prepare("SELECT * FROM gallery_photos WHERE id = ?");
             $stmt->execute([$id]);
@@ -106,8 +105,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($error === '') {
-                    $upd = $pdo->prepare("UPDATE gallery_photos SET title = ?, category = ?, image_path = ?, sort_order = ? WHERE id = ?");
-                    $upd->execute([$title !== '' ? $title : null, $category, $newPath, $sortOrder, $id]);
+                    $upd = $pdo->prepare("UPDATE gallery_photos SET title = ?, category = ?, image_path = ? WHERE id = ?");
+                    $upd->execute([$title !== '' ? $title : null, $category, $newPath, $id]);
                     $success = 'Gallery photo updated.';
                 }
             }
@@ -126,6 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $error = 'No photo to remove.';
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $success = admin_handle_order_move($pdo, 'gallery_photos') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $pdo->prepare("UPDATE gallery_photos SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?")->execute([$id]);
@@ -181,8 +182,8 @@ require __DIR__ . '/includes/header.php';
     <h2><?= $editing ? 'Editing Photo #' . (int) $editing['id'] : 'Upload Gallery Photos' ?></h2>
     <p style="color: var(--muted); font-size: 0.88rem; margin-top: -0.5rem; margin-bottom: 1rem;">
         <?= $editing
-            ? 'Update the caption, category, display order, or remove the photo and upload a new one.'
-            : 'Select one or multiple photos at once (JPG/PNG/WebP, max 5 MB each). Saved in <code>media/gallery/</code>.' ?>
+            ? 'Update the caption or category, or remove the photo and upload a new one.'
+            : 'Select one or multiple photos at once. Saved in <code>media/gallery/</code>.' ?>
     </p>
 
     <?php if ($editing && !empty($editing['image_path'])): ?>
@@ -211,9 +212,11 @@ require __DIR__ . '/includes/header.php';
                 <?php if ($editing): ?>
                     <label for="image"><?= !empty($editing['image_path']) ? 'Replace Photo (optional)' : 'Upload New Photo *' ?></label>
                     <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" <?= empty($editing['image_path']) ? 'required' : '' ?>>
+                    <?= admin_upload_hint_html('gallery') ?>
                 <?php else: ?>
                     <label for="images">Select Photo(s) *</label>
                     <input type="file" id="images" name="images[]" accept="image/jpeg,image/png,image/webp" multiple required>
+                    <?= admin_upload_hint_html('gallery') ?>
                 <?php endif; ?>
             </div>
 
@@ -234,10 +237,6 @@ require __DIR__ . '/includes/header.php';
                 <input type="text" id="title" name="title" value="<?= htmlspecialchars($editing['title'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Annual Day Celebration">
             </div>
 
-            <div class="field">
-                <label for="sort_order">Display Order</label>
-                <input type="number" id="sort_order" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
-            </div>
         </div>
 
         <div class="actions">
@@ -267,12 +266,12 @@ require __DIR__ . '/includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($photos as $p): ?>
+                    <?php foreach ($photos as $index => $p): ?>
                         <tr>
                             <td><img src="<?= htmlspecialchars($p['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="Gallery" class="thumb"></td>
                             <td><?= htmlspecialchars($p['title'] ?: '—', ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?php if (trim((string) $p['category']) !== ''): ?><span class="badge" style="background: var(--ivory); color: var(--navy); border: 1px solid var(--gold);"><?= htmlspecialchars($p['category'], ENT_QUOTES, 'UTF-8') ?></span><?php else: ?>—<?php endif; ?></td>
-                            <td><?= (int) $p['sort_order'] ?></td>
+                            <td><?php admin_order_controls('/admin/gallery', (int) $p['id'], $index + 1, $index > 0, $index < count($photos) - 1); ?></td>
                             <td>
                                 <span class="badge <?= $p['is_active'] ? 'badge-active' : 'badge-inactive' ?>">
                                     <?= $p['is_active'] ? 'Active' : 'Hidden' ?>

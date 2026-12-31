@@ -7,6 +7,8 @@
 $school = require __DIR__ . '/../config/school.php';
 require __DIR__ . '/../config/db.php';
 require __DIR__ . '/../lib/admission_ack.php';
+require_once __DIR__ . '/../lib/contact_info.php';
+$school = school_apply_contact($school, $pdo ?? null);
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -305,6 +307,7 @@ require __DIR__ . '/includes/header.php';
                     <div class="field">
                         <label for="student_photo">Student Photo *</label>
                         <input type="file" id="student_photo" name="student_photo" accept="image/jpeg,image/png,image/webp" required>
+                        <p class="upload-size-hint">JPG, PNG or WebP. File size up to 2 MB. Passport-size photo, about 600 × 800 px.</p>
                     </div>
                     <div class="field">
                         <label for="religion">Religion *</label>
@@ -400,8 +403,26 @@ require __DIR__ . '/includes/header.php';
                 </div>
                 <div>
                     <strong>Office Contact</strong>
-                    <span><?= htmlspecialchars(implode(', ', $school['contact']['phones']), ENT_QUOTES, 'UTF-8') ?></span>
+                    <span class="admission-phone-list">
+                        <?php foreach (($school['contact']['office_phones'] ?? $school['contact']['phones'] ?? []) as $phone): ?>
+                            <a href="tel:<?= htmlspecialchars(preg_replace('/\s+/', '', (string) $phone), ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string) $phone, ENT_QUOTES, 'UTF-8') ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </span>
                 </div>
+                <?php if (!empty($school['contact']['principal_phones'])): ?>
+                <div>
+                    <strong>Principal Contact</strong>
+                    <span class="admission-phone-list">
+                        <?php foreach ($school['contact']['principal_phones'] as $phone): ?>
+                            <a href="tel:<?= htmlspecialchars(preg_replace('/\s+/', '', (string) $phone), ENT_QUOTES, 'UTF-8') ?>">
+                                <?= htmlspecialchars((string) $phone, ENT_QUOTES, 'UTF-8') ?>
+                            </a>
+                        <?php endforeach; ?>
+                    </span>
+                </div>
+                <?php endif; ?>
             </div>
             <p class="admission-note"><?= htmlspecialchars($admissions['office_note'], ENT_QUOTES, 'UTF-8') ?></p>
         </div>

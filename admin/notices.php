@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 require_once __DIR__ . '/../lib/urls.php';
 
 $success = '';
@@ -15,28 +16,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'add') {
             $message   = trim((string) ($_POST['message'] ?? ''));
             $linkUrl   = ideal_clean_url($_POST['link_url'] ?? '');
-            $sortOrder = (int) ($_POST['sort_order'] ?? 0);
 
             if ($message === '') {
                 $error = 'Notice message cannot be empty.';
             } else {
                 $stmt = $pdo->prepare("INSERT INTO notices (message, link_url, sort_order, is_active) VALUES (?, ?, ?, 1)");
-                $stmt->execute([$message, $linkUrl !== '' ? $linkUrl : null, $sortOrder]);
+                $stmt->execute([$message, $linkUrl !== '' ? $linkUrl : null, admin_next_sort_order($pdo, 'notices')]);
                 $success = 'Notice added successfully.';
             }
         } elseif ($action === 'update') {
             $id        = (int) ($_POST['id'] ?? 0);
             $message   = trim((string) ($_POST['message'] ?? ''));
             $linkUrl   = ideal_clean_url($_POST['link_url'] ?? '');
-            $sortOrder = (int) ($_POST['sort_order'] ?? 0);
 
             if ($message === '') {
                 $error = 'Notice message cannot be empty.';
             } else {
-                $stmt = $pdo->prepare("UPDATE notices SET message = ?, link_url = ?, sort_order = ? WHERE id = ?");
-                $stmt->execute([$message, $linkUrl !== '' ? $linkUrl : null, $sortOrder, $id]);
+                $stmt = $pdo->prepare("UPDATE notices SET message = ?, link_url = ? WHERE id = ?");
+                $stmt->execute([$message, $linkUrl !== '' ? $linkUrl : null, $id]);
                 $success = 'Notice updated successfully.';
             }
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $success = admin_handle_order_move($pdo, 'notices') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare("UPDATE notices SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?");
@@ -94,10 +95,6 @@ require __DIR__ . '/includes/header.php';
                 <label for="link_url">Optional Link (e.g. #admission)</label>
                 <input type="text" id="link_url" name="link_url" value="<?= htmlspecialchars($editing['link_url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="#admission">
             </div>
-            <div class="field">
-                <label for="sort_order">Display Order</label>
-                <input type="number" id="sort_order" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
-            </div>
         </div>
 
         <div class="actions">
@@ -126,11 +123,11 @@ require __DIR__ . '/includes/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($notices as $n): ?>
+                    <?php foreach ($notices as $index => $n): ?>
                         <tr>
                             <td><?= htmlspecialchars($n['message'], ENT_QUOTES, 'UTF-8') ?></td>
                             <td><?= htmlspecialchars($n['link_url'] ?: '—', ENT_QUOTES, 'UTF-8') ?></td>
-                            <td><?= (int) $n['sort_order'] ?></td>
+                            <td><?php admin_order_controls('/admin/notices', (int) $n['id'], $index + 1, $index > 0, $index < count($notices) - 1); ?></td>
                             <td>
                                 <span class="badge <?= $n['is_active'] ? 'badge-active' : 'badge-inactive' ?>">
                                     <?= $n['is_active'] ? 'Active' : 'Hidden' ?>

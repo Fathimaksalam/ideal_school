@@ -8,9 +8,17 @@ if (!empty($pdo)) {
 }
 require_once dirname(__DIR__, 2) . '/lib/contact_info.php';
 $school = school_apply_contact($school, $pdo ?? null);
-$footerPhones = $school['contact']['phones'] ?? [];
-$footerPhone = is_array($footerPhones) ? implode(', ', $footerPhones) : (string) $footerPhones;
-$footerPhoneHref = preg_replace('/\s+/', '', (string) ($footerPhones[0] ?? $footerPhone));
+$footerOfficePhones = $school['contact']['office_phones'] ?? [];
+$footerPrincipalPhones = $school['contact']['principal_phones'] ?? [];
+if (!is_array($footerOfficePhones) || $footerOfficePhones === []) {
+    $footerOfficePhones = $school['contact']['phones'] ?? [];
+    if (!is_array($footerOfficePhones)) {
+        $footerOfficePhones = contact_info_phones((string) $footerOfficePhones);
+    }
+}
+if (!is_array($footerPrincipalPhones)) {
+    $footerPrincipalPhones = contact_info_phones((string) $footerPrincipalPhones);
+}
 ?>
 <footer id="contact" class="site-footer">
     <div class="container footer-grid reveal">
@@ -58,10 +66,24 @@ $footerPhoneHref = preg_replace('/\s+/', '', (string) ($footerPhones[0] ?? $foot
                 <span>Address</span>
                 <?= htmlspecialchars($school['contact']['address'], ENT_QUOTES, 'UTF-8') ?>
             </p>
-            <?php if ($footerPhone !== ''): ?>
+            <?php if (!empty($footerOfficePhones)): ?>
                 <p class="footer-contact-item">
-                    <span>Phone</span>
-                    <a href="tel:<?= htmlspecialchars($footerPhoneHref, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($footerPhone, ENT_QUOTES, 'UTF-8') ?></a>
+                    <span>Office</span>
+                    <span class="footer-phone-list">
+                        <?php foreach ($footerOfficePhones as $phone): ?>
+                            <a href="tel:<?= htmlspecialchars(preg_replace('/\s+/', '', (string) $phone), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $phone, ENT_QUOTES, 'UTF-8') ?></a>
+                        <?php endforeach; ?>
+                    </span>
+                </p>
+            <?php endif; ?>
+            <?php if (!empty($footerPrincipalPhones)): ?>
+                <p class="footer-contact-item">
+                    <span>Principal</span>
+                    <span class="footer-phone-list">
+                        <?php foreach ($footerPrincipalPhones as $phone): ?>
+                            <a href="tel:<?= htmlspecialchars(preg_replace('/\s+/', '', (string) $phone), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars((string) $phone, ENT_QUOTES, 'UTF-8') ?></a>
+                        <?php endforeach; ?>
+                    </span>
                 </p>
             <?php endif; ?>
             <p class="footer-contact-item">

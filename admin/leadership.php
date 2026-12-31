@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 
 $success   = '';
 $error     = '';
@@ -64,8 +65,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $personName = trim((string) ($_POST['person_name'] ?? ''));
             $message    = trim((string) ($_POST['message'] ?? ''));
-            $sortOrder  = $deskOptions[$roleTitle]['order'];
-
             if ($personName === '' || $message === '') {
                 $error = 'Name and message are required.';
             } else {
@@ -76,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($error === '') {
                     $stmt = $pdo->prepare("INSERT INTO leadership (role_title, person_name, message, image_path, sort_order, is_active) VALUES (?, ?, ?, ?, ?, 1)");
-                    $stmt->execute([$roleTitle, $personName, $message, $imagePath, $sortOrder]);
+                    $stmt->execute([$roleTitle, $personName, $message, $imagePath, admin_next_sort_order($pdo, 'leadership')]);
                     $success = 'Leadership entry added successfully.';
                 }
             }
@@ -88,8 +87,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $personName = trim((string) ($_POST['person_name'] ?? ''));
             $message    = trim((string) ($_POST['message'] ?? ''));
-            $sortOrder  = $deskOptions[$roleTitle]['order'];
-
             $stmt = $pdo->prepare("SELECT * FROM leadership WHERE id = ?");
             $stmt->execute([$id]);
             $existing = $stmt->fetch();
@@ -114,8 +111,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($error === '') {
-                    $upd = $pdo->prepare("UPDATE leadership SET role_title = ?, person_name = ?, message = ?, image_path = ?, sort_order = ? WHERE id = ?");
-                    $upd->execute([$roleTitle, $personName, $message, $newPath, $sortOrder, $id]);
+                    $upd = $pdo->prepare("UPDATE leadership SET role_title = ?, person_name = ?, message = ?, image_path = ? WHERE id = ?");
+                    $upd->execute([$roleTitle, $personName, $message, $newPath, $id]);
                     $success = 'Leadership entry updated successfully.';
                 }
             }
@@ -134,6 +131,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $error = 'No photo to remove.';
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $success = admin_handle_order_move($pdo, 'leadership') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare("UPDATE leadership SET is_active = IF(is_active = 1, 0, 1) WHERE id = ?");
@@ -234,8 +233,9 @@ require __DIR__ . '/includes/header.php';
                 <input type="text" id="person_name" name="person_name" value="<?= htmlspecialchars($editing['person_name'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. Mr. / Mrs. Name" required>
             </div>
             <div class="field">
-                <label for="image"><?= ($editing && !empty($editing['image_path'])) ? 'Replace Photo (optional, max 5 MB)' : 'Photo (optional, max 5 MB)' ?></label>
+                <label for="image"><?= ($editing && !empty($editing['image_path'])) ? 'Replace Photo (optional)' : 'Photo (optional)' ?></label>
                 <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp">
+                <?= admin_upload_hint_html('leadership') ?>
             </div>
         </div>
 
@@ -265,12 +265,13 @@ require __DIR__ . '/includes/header.php';
                         <th>Photo</th>
                         <th>Desk &amp; Name</th>
                         <th>Message</th>
+                        <th>Order</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($leaders as $l): ?>
+                    <?php foreach ($leaders as $index => $l): ?>
                         <tr>
                             <td>
                                 <?php if (!empty($l['image_path'])): ?>
@@ -286,6 +287,7 @@ require __DIR__ . '/includes/header.php';
                             <td style="max-width: 320px; color: var(--muted); font-size: 0.86rem;">
                                 <?= htmlspecialchars(mb_strimwidth($l['message'], 0, 100, '…'), ENT_QUOTES, 'UTF-8') ?>
                             </td>
+                            <td><?php admin_order_controls('/admin/leadership', (int) $l['id'], $index + 1, $index > 0, $index < count($leaders) - 1); ?></td>
                             <td>
                                 <span class="badge <?= $l['is_active'] ? 'badge-active' : 'badge-inactive' ?>">
                                     <?= $l['is_active'] ? 'Active' : 'Hidden' ?>

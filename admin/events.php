@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 
 $success   = '';
 $error     = '';
@@ -55,7 +56,7 @@ function save_gallery_uploads(PDO $pdo, int $eventId, array $files, string $uplo
         }
         $webPath = save_event_image($files['tmp_name'][$i], (int) $files['size'][$i], $uploadDir, $error);
         if ($webPath !== null) {
-            $stmt->execute([$eventId, $webPath, $i]);
+            $stmt->execute([$eventId, $webPath, admin_next_sort_order($pdo, 'event_images', 'event_id', $eventId)]);
         }
     }
 }
@@ -70,7 +71,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $title       = trim((string) ($_POST['title'] ?? ''));
             $eventDate   = trim((string) ($_POST['event_date'] ?? ''));
             $description = trim((string) ($_POST['description'] ?? ''));
-            $sortOrder   = (int) ($_POST['sort_order'] ?? 0);
             $showOnHome  = isset($_POST['show_on_home']) ? 1 : 0;
 
             if ($title === '' || $eventDate === '' || $description === '') {
@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($error === '') {
                     $stmt = $pdo->prepare("INSERT INTO events (title, event_date, description, image_path, sort_order, is_active, show_on_home) VALUES (?, ?, ?, ?, ?, 1, ?)");
-                    $stmt->execute([$title, $eventDate, $description, $imagePath, $sortOrder, $showOnHome]);
+                    $stmt->execute([$title, $eventDate, $description, $imagePath, admin_next_sort_order($pdo, 'events'), $showOnHome]);
                     $newId = (int) $pdo->lastInsertId();
 
                     if (!empty($_FILES['gallery_images'])) {
@@ -98,7 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $title       = trim((string) ($_POST['title'] ?? ''));
             $eventDate   = trim((string) ($_POST['event_date'] ?? ''));
             $description = trim((string) ($_POST['description'] ?? ''));
-            $sortOrder   = (int) ($_POST['sort_order'] ?? 0);
             $showOnHome  = isset($_POST['show_on_home']) ? 1 : 0;
 
             $stmt = $pdo->prepare("SELECT * FROM events WHERE id = ?");
@@ -125,8 +124,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
 
                 if ($error === '') {
-                    $upd = $pdo->prepare("UPDATE events SET title = ?, event_date = ?, description = ?, image_path = ?, sort_order = ?, show_on_home = ? WHERE id = ?");
-                    $upd->execute([$title, $eventDate, $description, $newPath, $sortOrder, $showOnHome, $id]);
+                    $upd = $pdo->prepare("UPDATE events SET title = ?, event_date = ?, description = ?, image_path = ?, show_on_home = ? WHERE id = ?");
+                    $upd->execute([$title, $eventDate, $description, $newPath, $showOnHome, $id]);
 
                     if (!empty($_FILES['gallery_images'])) {
                         save_gallery_uploads($pdo, $id, $_FILES['gallery_images'], $uploadDir, $error);
@@ -150,6 +149,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $error = 'No cover image to remove.';
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            if (!empty($_POST['img_id'])) {
+                $eventId = (int) ($_POST['event_id'] ?? 0);
+                $moved = admin_move_table_item($pdo, 'event_images', (int) $_POST['img_id'], admin_move_direction((string) $action), 'event_id', $eventId);
+                if ($moved) {
+                    header('Location: /admin/events?edit=' . $eventId . '&saved=1#event-gallery');
+                    exit;
+                }
+                $error = 'That gallery photo could not be moved.';
+            } else {
+                $success = admin_handle_order_move($pdo, 'events') ?? '';
+            }
         } elseif ($action === 'delete_gallery_image') {
             $imgId   = (int) ($_POST['img_id'] ?? 0);
             $eventId = (int) ($_POST['event_id'] ?? 0);
@@ -282,12 +293,9 @@ require __DIR__ . '/includes/header.php';
                 <input type="text" id="event_date" name="event_date" value="<?= htmlspecialchars($editing['event_date'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="e.g. December 18, 2026" required>
             </div>
             <div class="field">
-                <label for="image"><?= ($editing && !empty($editing['image_path'])) ? 'Replace Cover Image (optional)' : 'Cover Image (optional, max 5 MB)' ?></label>
+                <label for="image"><?= ($editing && !empty($editing['image_path'])) ? 'Replace Cover Image (optional)' : 'Cover Image (optional)' ?></label>
                 <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp">
-            </div>
-            <div class="field">
-                <label for="sort_order">Display Order</label>
-                <input type="number" id="sort_order" name="sort_order" value="<?= (int) ($editing['sort_order'] ?? 0) ?>">
+                <?= admin_upload_hint_html('event_cover') ?>
             </div>
             <div class="field" style="justify-content: center;">
                 <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; margin-top: 1.25rem;">
@@ -305,6 +313,7 @@ require __DIR__ . '/includes/header.php';
         <div class="field" style="margin-top: 1rem;">
             <label for="gallery_images">Add Gallery Photos (optional, multiple)</label>
             <input type="file" id="gallery_images" name="gallery_images[]" accept="image/jpeg,image/png,image/webp" multiple>
+            <?= admin_upload_hint_html('event_gallery') ?>
         </div>
 
         <div class="actions">
@@ -331,16 +340,18 @@ require __DIR__ . '/includes/header.php';
                         <tr>
                             <th>Preview</th>
                             <th>File</th>
+                            <th>Order</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($editingImages as $gImg): ?>
+                        <?php foreach ($editingImages as $gIndex => $gImg): ?>
                             <tr>
                                 <td>
                                     <img src="<?= htmlspecialchars($gImg['image_path'], ENT_QUOTES, 'UTF-8') ?>" alt="" class="thumb" style="width:90px;height:60px;object-fit:cover;">
                                 </td>
                                 <td><?= htmlspecialchars(basename($gImg['image_path']), ENT_QUOTES, 'UTF-8') ?></td>
+                                <td><?php admin_order_controls('/admin/events?edit=' . (int) $editing['id'] . '#event-gallery', (int) $gImg['id'], $gIndex + 1, $gIndex > 0, $gIndex < count($editingImages) - 1, ['img_id' => (int) $gImg['id'], 'event_id' => (int) $editing['id']]); ?></td>
                                 <td>
                                     <form method="post" action="/admin/events?edit=<?= (int) $editing['id'] ?>#event-gallery" onsubmit="return confirm('Remove this gallery image?');">
                                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
@@ -371,13 +382,14 @@ require __DIR__ . '/includes/header.php';
                         <th>Cover</th>
                         <th>Event</th>
                         <th>Date</th>
+                        <th>Order</th>
                         <th>Homepage</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($events as $ev): ?>
+                    <?php foreach ($events as $index => $ev): ?>
                         <tr>
                             <td>
                                 <?php if (!empty($ev['image_path'])): ?>
@@ -390,6 +402,7 @@ require __DIR__ . '/includes/header.php';
                                 <strong><?= htmlspecialchars($ev['title'], ENT_QUOTES, 'UTF-8') ?></strong>
                             </td>
                             <td><?= htmlspecialchars($ev['event_date'], ENT_QUOTES, 'UTF-8') ?></td>
+                            <td><?php admin_order_controls('/admin/events', (int) $ev['id'], $index + 1, $index > 0, $index < count($events) - 1); ?></td>
                             <td>
                                 <form method="post" action="/admin/events">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">

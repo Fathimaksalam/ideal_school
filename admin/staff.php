@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/auth.php';
 require_admin();
+require_once __DIR__ . '/includes/admin_ui.php';
 require_once __DIR__ . '/../lib/staff.php';
 
 $success   = '';
@@ -114,7 +115,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $designation   = trim((string) ($_POST['designation'] ?? ''));
             $qualification = trim((string) ($_POST['qualification'] ?? ''));
             $phone         = staff_clean_phone((string) ($_POST['phone'] ?? ''));
-            $sortOrder     = (int) ($_POST['sort_order'] ?? 0);
             $filterType    = isset($types[$staffType]) ? $staffType : $filterType;
 
             if (!isset($types[$staffType])) {
@@ -174,15 +174,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 (staff_type, section_name, full_name, designation, qualification, phone, photo_path, sort_order, is_active)
                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
                         ");
-                        $stmt->execute([$staffType, $sectionName, $fullName, $designation, $qualification, $phone, $photoPath, $sortOrder]);
+                        $stmt->execute([$staffType, $sectionName, $fullName, $designation, $qualification, $phone, $photoPath, admin_next_sort_order($pdo, 'staff_members', 'staff_type', $staffType)]);
                         $success = 'Staff member added successfully.';
                     } else {
                         $stmt = $pdo->prepare("
                             UPDATE staff_members
-                            SET staff_type = ?, section_name = ?, full_name = ?, designation = ?, qualification = ?, phone = ?, photo_path = ?, sort_order = ?
+                            SET staff_type = ?, section_name = ?, full_name = ?, designation = ?, qualification = ?, phone = ?, photo_path = ?
                             WHERE id = ?
                         ");
-                        $stmt->execute([$staffType, $sectionName, $fullName, $designation, $qualification, $phone, $photoPath, $sortOrder, $id]);
+                        $stmt->execute([$staffType, $sectionName, $fullName, $designation, $qualification, $phone, $photoPath, $id]);
                         $success = 'Staff member updated successfully.';
                     }
                 }
@@ -211,6 +211,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             header('Location: ' . $returnUrl);
             exit;
+        } elseif ($action === 'move_up' || $action === 'move_down') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT staff_type FROM staff_members WHERE id = ?');
+            $stmt->execute([$id]);
+            $row = $stmt->fetch();
+            if ($row) {
+                $filterType = (string) $row['staff_type'];
+            }
+            $success = admin_handle_order_move($pdo, 'staff_members') ?? '';
         } elseif ($action === 'toggle') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare('SELECT staff_type FROM staff_members WHERE id = ?');
