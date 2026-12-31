@@ -1493,13 +1493,13 @@ body.nav-open {
 }
 
 .inspiration-copy h3 {
-    margin: 0 0 0.75rem;
+    margin: 0 0 0.28rem;
     color: var(--primary-dark);
     font-size: clamp(1.35rem, 2.2vw, 1.75rem);
 }
 
 .inspiration-role {
-    margin: 0 0 0.85rem;
+    margin: 0 0 0.7rem;
     color: var(--gold-dark);
     font-weight: 700;
     font-size: 0.95rem;
@@ -1611,7 +1611,7 @@ body.nav-open {
 }
 
 .inspiration-full-copy h3 {
-    margin: 0 0 0.85rem;
+    margin: 0 0 0.28rem;
     color: var(--primary-dark);
     font-size: 1.45rem;
 }

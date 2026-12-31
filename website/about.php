@@ -231,6 +231,9 @@ if ($bannerPath !== '' && !is_file(dirname(__DIR__) . $bannerPath)) {
                     <?php endif; ?>
                     <div class="inspiration-full-copy">
                         <h3><?= htmlspecialchars($inspiration['name'] ?? $item['title'], ENT_QUOTES, 'UTF-8') ?></h3>
+                        <?php if (trim((string) ($inspiration['role'] ?? '')) !== ''): ?>
+                            <p class="inspiration-role"><?= htmlspecialchars((string) $inspiration['role'], ENT_QUOTES, 'UTF-8') ?></p>
+                        <?php endif; ?>
                         <div class="academic-page-body cms-content family-profile-body inspiration-full-message" id="inspiration-full-message">
                             <?php foreach ($inspParagraphs as $paragraph): ?>
                                 <p><?= htmlspecialchars($paragraph, ENT_QUOTES, 'UTF-8') ?></p>

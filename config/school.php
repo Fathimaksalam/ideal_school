@@ -69,6 +69,7 @@ return [
         'kicker'  => 'Our Inspiration',
         'title'   => 'Our Inspiration',
         'name'    => 'Late VKP Hameedali Haji',
+        'role'    => 'Former Manager, IEMS (2016 - 2025)',
         'photo'   => '/media/inspiration/inspiration.jpeg',
         'paragraphs' => [
             'Late VKP Hameedali Haji was a visionary leader who dedicated his life to the advancement of education, culture, religion and society. His contributions to the educational and cultural development of Padanna remain truly remarkable.',
